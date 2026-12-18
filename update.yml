@@ -1,0 +1,37 @@
+name: Обновление данных
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"     # каждые 30 минут (GitHub иногда запускает с задержкой)
+  workflow_dispatch: {}          # кнопка ручного запуска во вкладке Actions
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Сбор данных
+        env:
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
+        run: python update_data.py
+      - name: Сохранить data.json
+        run: |
+          git config user.name "botcheck-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || git commit -m "data: $(date -u +'%Y-%m-%d %H:%M')"
+          git pull --rebase
+          git push
