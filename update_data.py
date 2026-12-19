@@ -103,6 +103,8 @@ def vod_stats(h, uid):
     recent = [v for v in vids if v["created_at"] >= cut]
     return {"streams": len(recent), "hours": round(sum(dur_hours(v["duration"]) for v in recent), 1),
             "last": vids[0]["created_at"] if vids else None,
+            "list": [{"id": v.get("id", ""), "start": v["created_at"], "h": round(dur_hours(v["duration"]), 2),
+                      "title": (v.get("title") or "")[:90], "views": v.get("view_count", 0)} for v in recent[:40] if v.get("id")],
             "at": datetime.now(timezone.utc).isoformat()}
 
 
@@ -116,7 +118,7 @@ def refresh_vods(h, data, live_logins, limit=150):
         pass
     order = list(dict.fromkeys(live_logins + extra + list(data["channels"])))
     now = datetime.now(timezone.utc)
-    stale = [l for l in order if not vods.get(l) or now - datetime.fromisoformat(vods[l]["at"]) > timedelta(hours=20)][:limit]
+    stale = [l for l in order if not vods.get(l) or "list" not in vods[l] or now - datetime.fromisoformat(vods[l]["at"]) > timedelta(hours=20)][:limit]
     if not stale:
         return
     ids = {l: data["channels"][l]["id"] for l in stale if data["channels"].get(l, {}).get("id")}
@@ -136,6 +138,84 @@ def refresh_vods(h, data, live_logins, limit=150):
                 vods[l] = st
                 done += 1
     print("история VOD обновлена у", done, "каналов")
+
+
+LOG_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] #\S+ ([A-Za-z0-9_]+): ")
+
+
+def history_chat(data, budget_s=150, per_run=8):
+    """
+    Для каналов, чей чат архивирует logs.ivr.fi: по каждому прошлому стриму (из VOD за 14 дней)
+    считает уникальных пишущих за стрим и медиану уникальных пишущих в окнах по LISTEN_MIN минут
+    (то же окно, что у живых замеров). Результат: data["hist"][канал][id_VOD].
+    """
+    t_end = time.time() + budget_s
+    S = requests.Session()
+    S.headers["User-Agent"] = "botcheck (github.com/cola129/botcheck)"
+    hist = data.setdefault("hist", {})
+    logs_ok = data.setdefault("logs_ok", {})
+    now = datetime.now(timezone.utc)
+    cut14 = (now - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    done = 0
+    for login, v in sorted(data.get("vods", {}).items(), key=lambda kv: -len(kv[1].get("list", []))):
+        if time.time() > t_end or done >= per_run:
+            break
+        st = logs_ok.get(login)
+        if not st or now - datetime.fromisoformat(st["at"]) > timedelta(days=7):
+            try:
+                r = S.get("https://logs.ivr.fi/list", params={"channel": login}, timeout=15)
+                logs_ok[login] = {"ok": r.status_code == 200, "at": now.isoformat()}
+            except Exception:
+                logs_ok[login] = {"ok": False, "at": now.isoformat()}
+            time.sleep(0.2)
+        if not logs_ok[login]["ok"]:
+            continue
+        hl = hist.setdefault(login, {})
+        for vod in v.get("list", []):
+            if time.time() > t_end or done >= per_run:
+                break
+            if vod["start"] < cut14 or vod["id"] in hl or vod["h"] < 0.3:
+                continue
+            t0 = datetime.strptime(vod["start"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            t1 = t0 + timedelta(hours=vod["h"])
+            if t1 > now - timedelta(minutes=30):
+                continue                      # стрим ещё идёт — посчитаем потом
+            users, win = set(), {}
+            day = t0.date()
+            ok = True
+            while day <= t1.date():
+                try:
+                    r = S.get(f"https://logs.ivr.fi/channel/{login}/{day.year}/{day.month}/{day.day}", timeout=60)
+                    if r.status_code != 200:
+                        ok = False
+                        break
+                    for ln in r.text.splitlines():
+                        m = LOG_LINE.match(ln)
+                        if not m:
+                            continue
+                        ts = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                        if not (t0 <= ts < t1):
+                            continue
+                        u = m.group(2).lower()
+                        if is_bot(u):
+                            continue
+                        users.add(u)
+                        k = int((ts - t0).total_seconds() // (LISTEN_MIN * 60))
+                        win.setdefault(k, set()).add(u)
+                except Exception:
+                    ok = False
+                    break
+                day += timedelta(days=1)
+                time.sleep(0.3)
+            if not ok:
+                continue
+            nwin = max(1, int(vod["h"] * 60 // LISTEN_MIN))
+            counts = sorted(len(win.get(k, ())) for k in range(nwin))
+            hl[vod["id"]] = {"start": vod["start"], "h": vod["h"], "uniq": len(users),
+                             "win": counts[len(counts) // 2] if counts else 0}
+            done += 1
+    if done:
+        print("архив чата: посчитано прошлых стримов:", done)
 
 
 def parse_tags(raw):
@@ -250,6 +330,10 @@ def main():
                 ch["fol_at"] = now.isoformat()
 
     refresh_vods(h, data, [s["user_login"] for s in streams])
+    try:
+        history_chat(data)
+    except Exception as e:
+        print("архив чата: ошибка", e)
 
     cutoff = (now - timedelta(days=KEEP_DAYS)).isoformat()
     for login in list(data["channels"]):
