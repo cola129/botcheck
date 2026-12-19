@@ -109,7 +109,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
                 <p class="text-xs sm:text-sm text-twitch-text/90 leading-relaxed">
-                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление каждые 30 минут (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Это не точный подсчёт ботов: процент показывается только после 4+ замеров, а диапазон погрешности — в «Разборе стрима». Подробно — в блоке «Как считаем» ниже.</p>
+                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление каждые 30 минут; часы и число стримов за 30 дней — из архива трансляций (VOD), включая время до запуска сайта (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Это не точный подсчёт ботов: процент показывается только после 4+ замеров, а диапазон погрешности — в «Разборе стрима». Подробно — в блоке «Как считаем» ниже.</p>
             </div>
 
             <!-- Как считаем -->
@@ -718,7 +718,7 @@
                         <td class="py-3.5 px-4 text-twitch-muted font-semibold">${c.rank}</td>
                         <td class="py-3.5 px-4 font-bold text-white group-hover:text-twitch-purple transition">${c.name}${c.src === "live" ? ' <span class="ml-1 text-[10px] font-bold text-twitch-green align-middle">●<span class="lt"> LIVE</span></span>' : ""}</td>
                         <td class="py-3.5 px-4 font-semibold text-white">${fmtNum(c.avg)}</td>
-                        <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted">${c.hours.toFixed(1)}h</td>
+                        <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted">${c.hours.toFixed(1)}h${c.streams30 ? `<div class="text-[10px] text-twitch-muted">${c.streams30} стрим${c.streams30 % 10 === 1 && c.streams30 % 100 !== 11 ? "" : (c.streams30 % 10 >= 2 && c.streams30 % 10 <= 4 && (c.streams30 % 100 < 10 || c.streams30 % 100 >= 20) ? "а" : "ов")}</div>` : ""}</td>
                         <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted font-medium">${fmtNum(c.peak)}</td>
                         <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted">${c.followers}</td>
                         <td class="py-3.5 px-4">
@@ -821,7 +821,7 @@
             document.getElementById("stripAnomaly").textContent = sHas ? `~${streamObj.botPct}% (${fmtCompact(streamBots)})` : "нет данных";
 
             document.getElementById("sKpiAvg").textContent = fmtNum(ch.avg);
-            document.getElementById("sKpiHours").textContent = `${ch.hours.toFixed(1)} ч в эфире (30д)`;
+            document.getElementById("sKpiHours").textContent = `${ch.hours.toFixed(1)} ч в эфире (30д)` + (ch.streams30 ? ` · ${ch.streams30} стрим.` : "");
             document.getElementById("sKpiPeak").textContent = fmtNum(ch.peak);
             document.getElementById("sKpiFollowers").textContent = `${ch.followers} фолловеров`;
             document.getElementById("sKpiLive").textContent = sHas ? "~" + fmtNum(streamLive) : "—";
@@ -1203,6 +1203,12 @@
                     botPct: ok && pm <= 22 ? pctOf(t.ratio, nf.v) : null, lowData: (ok && pm > 22) || (t.cnt >= 1 && t.cnt < 4), src: "live",
                     conf: pm !== null ? confOf(pm) : null, pm, cnt: t.cnt, game: t.game, normSrc: nf.src, normV: nf.v, restricted: t.restricted
                 };
+            });
+            // история трансляций из архива VOD (Twitch API): реальные стримы и часы за 30 дней
+            const vods = obj.vods || {};
+            Object.values(map).forEach(c => {
+                const v = vods[c.name.toLowerCase()];
+                if (v && v.streams > 0) { const prev = c.hours || 0; const full = v.hours >= 0.6 * prev; c.hours = Math.max(v.hours, prev); if (full) { c.streams30 = v.streams; c.hoursSrc = "vod"; } }  // неполный архив (VOD удаляют) — не показываем число стримов
             });
             channels = Object.values(map).map(enrichChannel).sort((a, b) => b.avg - a.avg).map((c, i) => ({ ...c, rank: i + 1 }));
 

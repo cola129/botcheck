@@ -79,6 +79,65 @@ def followers(h, uid):
     return None
 
 
+DUR_RE = re.compile(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?")
+
+
+def dur_hours(d):
+    m = DUR_RE.fullmatch(d or "")
+    if not m:
+        return 0.0
+    h, mi, se = (int(x) if x else 0 for x in m.groups())
+    return h + mi / 60 + se / 3600
+
+
+def vod_stats(h, uid):
+    """Прошлые трансляции из архива VOD: стримов и часов за 30 дней, дата последнего."""
+    try:
+        r = requests.get(f"{API}/videos", headers=h, params={"user_id": uid, "type": "archive", "first": 100}, timeout=20)
+        if not r.ok:
+            return None
+        vids = r.json().get("data", [])
+    except Exception:
+        return None
+    cut = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    recent = [v for v in vids if v["created_at"] >= cut]
+    return {"streams": len(recent), "hours": round(sum(dur_hours(v["duration"]) for v in recent), 1),
+            "last": vids[0]["created_at"] if vids else None,
+            "at": datetime.now(timezone.utc).isoformat()}
+
+
+def refresh_vods(h, data, live_logins, limit=150):
+    """Раз в ~20 часов обновляет историю VOD: сначала каналы в эфире, потом топ из базы сайта."""
+    vods = data.setdefault("vods", {})
+    extra = []
+    try:
+        extra = [n.lower() for n in re.findall(r'\{ rank: \d+, name: "([^"]+)"', open("index.html", encoding="utf-8").read())]
+    except Exception:
+        pass
+    order = list(dict.fromkeys(live_logins + extra + list(data["channels"])))
+    now = datetime.now(timezone.utc)
+    stale = [l for l in order if not vods.get(l) or now - datetime.fromisoformat(vods[l]["at"]) > timedelta(hours=20)][:limit]
+    if not stale:
+        return
+    ids = {l: data["channels"][l]["id"] for l in stale if data["channels"].get(l, {}).get("id")}
+    need = [l for l in stale if l not in ids]
+    for i in range(0, len(need), 100):
+        try:
+            r = requests.get(f"{API}/users", headers=h, params=[("login", l) for l in need[i:i + 100]], timeout=20)
+            for u in r.json().get("data", []):
+                ids[u["login"]] = u["id"]
+        except Exception:
+            pass
+    done = 0
+    for l in stale:
+        if l in ids:
+            st = vod_stats(h, ids[l])
+            if st is not None:
+                vods[l] = st
+                done += 1
+    print("история VOD обновлена у", done, "каналов")
+
+
 def parse_tags(raw):
     out = {}
     for part in raw.split(";"):
@@ -189,6 +248,8 @@ def main():
             if f is not None:
                 ch["followers"] = f
                 ch["fol_at"] = now.isoformat()
+
+    refresh_vods(h, data, [s["user_login"] for s in streams])
 
     cutoff = (now - timedelta(days=KEEP_DAYS)).isoformat()
     for login in list(data["channels"]):
