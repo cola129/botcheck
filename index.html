@@ -723,7 +723,7 @@
                         <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted">${c.followers}</td>
                         <td class="py-3.5 px-4">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${badgeClass}">
-                                ${hasPct(c) ? `~${fmtCompact(c.bots)} · ${c.botPct}%` : (c.restricted ? "чат ограничен" : (c.lowData ? "мало данных" : "нет данных"))}
+                                ${hasPct(c) ? `~${fmtCompact(c.bots)} · ${c.botPct}%` : (c.restricted ? "чат ограничен" : (c.lowData ? "мало данных" : (c.lastStream ? "не стримил с " + new Date(c.lastStream).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) : "нет данных")))}
                             </span>
                         </td>
                         <td class="hidden md:table-cell py-3.5 px-4 font-bold ${hasPct(c) ? 'text-twitch-green' : 'text-twitch-muted'}">${hasPct(c) ? '~' + fmtNum(c.live) : '—'}</td>
@@ -1208,6 +1208,7 @@
             const vods = obj.vods || {};
             Object.values(map).forEach(c => {
                 const v = vods[c.name.toLowerCase()];
+                if (v && v.last) c.lastStream = v.last;
                 if (v && v.streams > 0) { const prev = c.hours || 0; const full = v.hours >= 0.6 * prev; c.hours = Math.max(v.hours, prev); if (full) { c.streams30 = v.streams; c.hoursSrc = "vod"; } }  // неполный архив (VOD удаляют) — не показываем число стримов
             });
             channels = Object.values(map).map(enrichChannel).sort((a, b) => b.avg - a.avg).map((c, i) => ({ ...c, rank: i + 1 }));
