@@ -1,28 +1,47 @@
 """
 Один прогон сбора данных для RU Twitch BotCheck. Запускается GitHub Actions каждые 30 минут.
 
-Что делает за прогон (~12 минут):
+За прогон (~19 минут):
   1. Берёт из Twitch API все русскоязычные стримы от MIN_VIEWERS зрителей.
   2. Анонимно заходит в их чаты и LISTEN_MIN минут считает уникальных пишущих людей.
+     - чат-боты (Nightbot, StreamElements, Moobot и т.п.) НЕ считаются;
+     - если в чате включён режим «только сабы» или «только эмоуты», замер помечается,
+       и сайт не делает по нему выводов о ботах.
   3. Раз в сутки обновляет число фолловеров.
-  4. Дописывает точку [время, зрители, люди_в_чате] в data.json и удаляет стримы старше 35 дней.
+  4. Дописывает точку [время, зрители, люди_в_чате, чат_ограничен] в data.json,
+     удаляет стримы старше 35 дней.
 
 Локальный запуск для проверки:
   pip install requests
   set TWITCH_CLIENT_ID=...  &  set TWITCH_CLIENT_SECRET=...
   python update_data.py
 """
-import json, os, random, socket, time
+import json, os, random, re, socket, time
 from datetime import datetime, timezone, timedelta
 import requests
 
 CID = os.environ["TWITCH_CLIENT_ID"]
 SECRET = os.environ["TWITCH_CLIENT_SECRET"]
 MIN_VIEWERS = int(os.environ.get("MIN_VIEWERS", 500))
-LISTEN_MIN = float(os.environ.get("LISTEN_MIN", 10))
+LISTEN_MIN = float(os.environ.get("LISTEN_MIN", 16))
 KEEP_DAYS = 35
 OUT = "data.json"
 API = "https://api.twitch.tv/helix"
+
+# Известные чат-боты. Плюс всё, что оканчивается на "bot" / "_bot".
+KNOWN_BOTS = {
+    "nightbot", "streamelements", "moobot", "fossabot", "streamlabs", "wizebot",
+    "soundalerts", "commanderroot", "sery_bot", "botrixoficial", "kofistreambot",
+    "pokemoncommunitygame", "streamstickers", "blerp", "tangiabot", "own3d",
+    "creatisbot", "frostytoolsdotcom", "lumiastream", "mixitupbot", "deepbot",
+    "phantombot", "coebot", "vivbot", "anotherttvviewer", "drapsnatt",
+    "twirapp", "twir_bot", "dahbot", "funtoon", "supibot", "stay_hydrated_bot",
+}
+BOT_RE = re.compile(r"(^|_)bot$|bot$")
+
+
+def is_bot(login):
+    return login in KNOWN_BOTS or bool(BOT_RE.search(login))
 
 
 def token():
@@ -49,7 +68,7 @@ def ru_streams(h):
 
 
 def followers(h, uid):
-    """Twitch отдаёт общее число фолловеров; если ключ не позволяет, вернёт None."""
+    """Общее число фолловеров; если ключ не позволяет, вернёт None."""
     try:
         r = requests.get(f"{API}/channels/followers", headers=h,
                          params={"broadcaster_id": uid, "first": 1}, timeout=20)
@@ -60,36 +79,81 @@ def followers(h, uid):
     return None
 
 
+def parse_tags(raw):
+    out = {}
+    for part in raw.split(";"):
+        k, _, v = part.partition("=")
+        out[k] = v
+    return out
+
+
 def count_chatters(logins, minutes):
-    """Анонимно заходит в чаты и считает уникальных пишущих за `minutes` минут."""
+    """
+    Анонимно слушает чаты `minutes` минут.
+    Возвращает ({канал: уникальных_людей}, {канал: чат_ограничен}, {канал: чат_ботов_отброшено}).
+    """
     users = {l: set() for l in logins}
+    restricted = {l: False for l in logins}
+    bots_seen = {l: set() for l in logins}
+
     s = socket.create_connection(("irc.chat.twitch.tv", 6667), timeout=30)
+    s.sendall(b"CAP REQ :twitch.tv/tags twitch.tv/commands\r\n")
     s.sendall(f"PASS SCHMOOPIIE\r\nNICK justinfan{random.randint(10000, 99999)}\r\n".encode())
-    for l in logins:                      # лимит Twitch: ~20 JOIN за 10 секунд
-        s.sendall(f"JOIN #{l}\r\n".encode())
-        time.sleep(0.55)
-    for l in users:                       # считаем только после того, как зашли во все чаты
-        users[l].clear()
-    s.settimeout(5)
-    end, buf = time.time() + minutes * 60, ""
-    while time.time() < end:
+
+    def handle(ln):
+        if ln.startswith("PING"):
+            s.sendall(b"PONG :tmi.twitch.tv\r\n")
+            return
+        tags = {}
+        if ln.startswith("@"):
+            raw, _, ln = ln.partition(" ")
+            tags = parse_tags(raw[1:])
+        parts = ln.split(" ")
+        if len(parts) < 3:
+            return
+        cmd, chan = parts[1], parts[2].lstrip("#")
+        if chan not in users:
+            return
+        if cmd == "ROOMSTATE":
+            if tags.get("subs-only") == "1" or tags.get("emote-only") == "1":
+                restricted[chan] = True
+        elif cmd == "PRIVMSG" and ln.startswith(":") and "!" in ln:
+            login = ln[1:ln.index("!")].lower()
+            if is_bot(login):
+                bots_seen[chan].add(login)
+            else:
+                users[chan].add(login)
+
+    buf = ""
+    def pump(timeout):
+        nonlocal buf
+        s.settimeout(timeout)
         try:
             data = s.recv(16384)
         except socket.timeout:
-            continue
+            return True
         if not data:
-            break
+            return False
         buf += data.decode("utf-8", "ignore")
         *lines, buf = buf.split("\r\n")
         for ln in lines:
-            if ln.startswith("PING"):
-                s.sendall(b"PONG :tmi.twitch.tv\r\n")
-            elif " PRIVMSG #" in ln and ln.startswith(":"):
-                chan = ln.split(" ")[2][1:]
-                if chan in users:
-                    users[chan].add(ln[1:ln.index("!")])
+            handle(ln)
+        return True
+
+    for l in logins:                      # лимит Twitch: ~20 JOIN за 10 секунд
+        s.sendall(f"JOIN #{l}\r\n".encode())
+        pump(0.55)
+    for l in users:                       # считаем только после того, как зашли во все чаты
+        users[l].clear()
+        bots_seen[l].clear()
+
+    end = time.time() + minutes * 60
+    while time.time() < end:
+        if not pump(5):
+            break
     s.close()
-    return {l: len(u) for l, u in users.items()}
+    return ({l: len(u) for l, u in users.items()}, restricted,
+            {l: sorted(b) for l, b in bots_seen.items() if b})
 
 
 def main():
@@ -102,9 +166,9 @@ def main():
     if not streams:
         return
     t0 = int(time.time())
-    chat = count_chatters([s["user_login"] for s in streams], LISTEN_MIN)
+    chat, restricted, bots = count_chatters([s["user_login"] for s in streams], LISTEN_MIN)
 
-    # повторный снимок онлайна в конце окна, чтобы сравнить с тем же отрезком
+    # повторный снимок онлайна в конце окна, чтобы взять среднее за тот же отрезок
     after = {s["user_login"]: s["viewer_count"] for s in ru_streams(h)}
     now = datetime.now(timezone.utc)
 
@@ -118,7 +182,7 @@ def main():
         st = ch["streams"].setdefault(s["id"], {"start": s["started_at"], "pts": []})
         st["game"] = s["game_name"]
         st["title"] = s["title"][:120]
-        st["pts"].append([t0, viewers, chat.get(login, 0)])
+        st["pts"].append([t0, viewers, chat.get(login, 0), 1 if restricted.get(login) else 0])
         last = ch.get("fol_at")
         if not last or now - datetime.fromisoformat(last) > timedelta(hours=20):
             f = followers(h, s["user_id"])
@@ -133,12 +197,22 @@ def main():
         if not ch["streams"]:
             del data["channels"][login]
 
+    # какие чат-боты были отброшены (для раздела «Как считаем» на сайте)
+    seen = set(data.get("bots_excluded", []))
+    for lst in bots.values():
+        seen.update(lst)
+    data["bots_excluded"] = sorted(seen)[:300]
+
     data["updated"] = now.isoformat()
     data["listen_min"] = LISTEN_MIN
     data["first_run"] = data.get("first_run", now.isoformat())
+    data["v"] = 2
+    data.setdefault("v2_since", now.isoformat())
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print("готово, каналов в базе:", len(data["channels"]))
+    print("готово, каналов в базе:", len(data["channels"]),
+          "| чат ограничен:", sum(restricted.values()),
+          "| чат-ботов отброшено:", len({b for l in bots.values() for b in l}))
 
 
 if __name__ == "__main__":

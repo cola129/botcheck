@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TwitchBotCheck — Анализатор ботов Twitch (Топ-100 RU)</title>
+    <!-- Chart.js для интерактивных графиков -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>/* Tailwind (собран заранее, без CDN) */
+*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.19 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:Inter,system-ui,sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0}.left-4{left:1rem}.top-1{top:.25rem}.top-1\/2{top:50%}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:.25rem}.mb-4{margin-bottom:1rem}.ml-1{margin-left:.25rem}.mt-0{margin-top:0}.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\.5{margin-top:.375rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.table{display:table}.grid{display:grid}.hidden{display:none}.h-12{height:3rem}.h-3{height:.75rem}.h-3\.5{height:.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-9{height:2.25rem}.h-\[310px\]{height:310px}.min-h-screen{min-height:100vh}.w-12{width:3rem}.w-20{width:5rem}.w-3{width:.75rem}.w-3\.5{width:.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-9{width:2.25rem}.w-full{width:100%}.min-w-\[820px\]{min-width:820px}.max-w-7xl{max-width:80rem}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.-translate-y-1{--tw-translate-y:-0.25rem}.-translate-y-1,.-translate-y-1\/2{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%}.cursor-pointer{cursor:pointer}.select-none{-webkit-user-select:none;-moz-user-select:none;user-select:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-3\.5{gap:.875rem}.gap-4{gap:1rem}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.space-y-6>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem*var(--tw-space-y-reverse))}.divide-y>:not([hidden])~:not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px*(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px*var(--tw-divide-y-reverse))}.divide-twitch-border>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(38 38 44/var(--tw-divide-opacity,1))}.divide-twitch-border\/70>:not([hidden])~:not([hidden]){border-color:rgba(38,38,44,.7)}.self-start{align-self:flex-start}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.whitespace-nowrap{white-space:nowrap}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-twitch-border{--tw-border-opacity:1;border-color:rgb(38 38 44/var(--tw-border-opacity,1))}.border-twitch-border\/70{border-color:rgba(38,38,44,.7)}.border-twitch-green{--tw-border-opacity:1;border-color:rgb(0 230 118/var(--tw-border-opacity,1))}.border-twitch-green\/30{border-color:rgba(0,230,118,.3)}.border-twitch-green\/40{border-color:rgba(0,230,118,.4)}.border-twitch-orange{--tw-border-opacity:1;border-color:rgb(245 158 11/var(--tw-border-opacity,1))}.border-twitch-orange\/30{border-color:rgba(245,158,11,.3)}.border-twitch-purple{--tw-border-opacity:1;border-color:rgb(145 71 255/var(--tw-border-opacity,1))}.border-twitch-purple\/30{border-color:rgba(145,71,255,.3)}.border-twitch-purple\/40{border-color:rgba(145,71,255,.4)}.border-twitch-red{--tw-border-opacity:1;border-color:rgb(255 75 75/var(--tw-border-opacity,1))}.border-twitch-red\/30{border-color:rgba(255,75,75,.3)}.bg-black{--tw-bg-opacity:1;background-color:rgb(0 0 0/var(--tw-bg-opacity,1))}.bg-black\/75{background-color:rgba(0,0,0,.75)}.bg-twitch-bg{--tw-bg-opacity:1;background-color:rgb(14 14 16/var(--tw-bg-opacity,1))}.bg-twitch-bg\/50{background-color:rgba(14,14,16,.5)}.bg-twitch-bg\/80{background-color:rgba(14,14,16,.8)}.bg-twitch-green{--tw-bg-opacity:1;background-color:rgb(0 230 118/var(--tw-bg-opacity,1))}.bg-twitch-green\/15{background-color:rgba(0,230,118,.15)}.bg-twitch-orange{--tw-bg-opacity:1;background-color:rgb(245 158 11/var(--tw-bg-opacity,1))}.bg-twitch-orange\/15{background-color:rgba(245,158,11,.15)}.bg-twitch-purple{--tw-bg-opacity:1;background-color:rgb(145 71 255/var(--tw-bg-opacity,1))}.bg-twitch-purple\/10{background-color:rgba(145,71,255,.1)}.bg-twitch-purple\/15{background-color:rgba(145,71,255,.15)}.bg-twitch-purple\/20{background-color:rgba(145,71,255,.2)}.bg-twitch-red{--tw-bg-opacity:1;background-color:rgb(255 75 75/var(--tw-bg-opacity,1))}.bg-twitch-red\/10{background-color:rgba(255,75,75,.1)}.bg-twitch-red\/15{background-color:rgba(255,75,75,.15)}.bg-twitch-surface{--tw-bg-opacity:1;background-color:rgb(24 24 27/var(--tw-bg-opacity,1))}.p-1{padding:.25rem}.p-1\.5{padding:.375rem}.p-3{padding:.75rem}.p-3\.5{padding:.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0{padding-top:0;padding-bottom:0}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-10{padding-top:2.5rem;padding-bottom:2.5rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-3\.5{padding-top:.875rem;padding-bottom:.875rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pl-12{padding-left:3rem}.pr-4{padding-right:1rem}.pt-1{padding-top:.25rem}.text-left{text-align:left}.text-center{text-align:center}.align-middle{vertical-align:middle}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-black{font-weight:900}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-.025em}.tracking-wider{letter-spacing:.05em}.text-twitch-green{--tw-text-opacity:1;color:rgb(0 230 118/var(--tw-text-opacity,1))}.text-twitch-muted{--tw-text-opacity:1;color:rgb(173 173 184/var(--tw-text-opacity,1))}.text-twitch-orange{--tw-text-opacity:1;color:rgb(245 158 11/var(--tw-text-opacity,1))}.text-twitch-purple{--tw-text-opacity:1;color:rgb(145 71 255/var(--tw-text-opacity,1))}.text-twitch-red{--tw-text-opacity:1;color:rgb(255 75 75/var(--tw-text-opacity,1))}.text-twitch-text{--tw-text-opacity:1;color:rgb(239 239 241/var(--tw-text-opacity,1))}.text-twitch-text\/90{color:hsla(240,7%,94%,.9)}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.placeholder-twitch-muted::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(173 173 184/var(--tw-placeholder-opacity,1))}.placeholder-twitch-muted::placeholder{--tw-placeholder-opacity:1;color:rgb(173 173 184/var(--tw-placeholder-opacity,1))}.placeholder-twitch-muted\/60::-moz-placeholder{color:hsla(240,7%,70%,.6)}.placeholder-twitch-muted\/60::placeholder{color:hsla(240,7%,70%,.6)}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}summary::-webkit-details-marker{color:#9147ff}.selection\:bg-twitch-purple ::-moz-selection{--tw-bg-opacity:1;background-color:rgb(145 71 255/var(--tw-bg-opacity,1))}.selection\:bg-twitch-purple ::selection{--tw-bg-opacity:1;background-color:rgb(145 71 255/var(--tw-bg-opacity,1))}.selection\:text-white ::-moz-selection{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.selection\:text-white ::selection{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.selection\:bg-twitch-purple::-moz-selection{--tw-bg-opacity:1;background-color:rgb(145 71 255/var(--tw-bg-opacity,1))}.selection\:bg-twitch-purple::selection{--tw-bg-opacity:1;background-color:rgb(145 71 255/var(--tw-bg-opacity,1))}.selection\:text-white::-moz-selection{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.selection\:text-white::selection{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.hover\:bg-twitch-green:hover{--tw-bg-opacity:1;background-color:rgb(0 230 118/var(--tw-bg-opacity,1))}.hover\:bg-twitch-purple:hover{--tw-bg-opacity:1;background-color:rgb(145 71 255/var(--tw-bg-opacity,1))}.hover\:bg-twitch-purpleHover:hover{--tw-bg-opacity:1;background-color:rgb(119 44 232/var(--tw-bg-opacity,1))}.hover\:bg-twitch-surfaceHover:hover{--tw-bg-opacity:1;background-color:rgb(31 31 36/var(--tw-bg-opacity,1))}.hover\:text-black:hover{--tw-text-opacity:1;color:rgb(0 0 0/var(--tw-text-opacity,1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.focus\:border-twitch-purple:focus{--tw-border-opacity:1;border-color:rgb(145 71 255/var(--tw-border-opacity,1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.group:hover .group-hover\:text-twitch-purple{--tw-text-opacity:1;color:rgb(145 71 255/var(--tw-text-opacity,1))}@media (min-width:640px){.sm\:col-span-2{grid-column:span 2/span 2}.sm\:inline-block{display:inline-block}.sm\:h-\[390px\]{height:390px}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:self-center{align-self:center}.sm\:p-5{padding:1.25rem}.sm\:p-6{padding:1.5rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:py-8{padding-top:2rem;padding-bottom:2rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}.sm\:text-4xl{font-size:2.25rem;line-height:2.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}}@media (min-width:768px){.md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.md\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (min-width:1024px){.lg\:w-auto{width:auto}.lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.lg\:flex-row{flex-direction:row}.lg\:items-center{align-items:center}.lg\:self-end{align-self:flex-end}.lg\:px-8{padding-left:2rem;padding-right:2rem}}
+    </style>
+    <style>
+        body {
+            background-color: #0e0e10;
+            color: #efeff1;
+            font-family: 'Inter', sans-serif;
+        }
+        .neon-purple {
+            box-shadow: 0 0 20px rgba(145, 71, 255, 0.35);
+        }
+        .neon-text-purple {
+            text-shadow: 0 0 18px rgba(145, 71, 255, 0.45);
+        }
+        /* Аккуратный скроллбар */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0e0e10; }
+        ::-webkit-scrollbar-thumb { background: #26262c; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3b3b44; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-twitch-purple selection:text-white">
+
+    <!-- Главный контейнер -->
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 flex-1">
+
+        <!-- Шапка -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <!-- Фиолетовая квадратная иконка-график -->
+                <div class="w-12 h-12 rounded-2xl bg-twitch-purple flex items-center justify-center neon-purple shrink-0">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                            Twitch <span class="text-twitch-purple neon-text-purple">BotCheck</span>
+                        </h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-twitch-purple/20 text-twitch-purple border border-twitch-purple/40">
+                            RU 500+
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-twitch-muted mt-0.5">
+                        Twitch API · обновление каждые 30 мин · оценка ботов по чату
+                    </p>
+                </div>
+            </div>
+
+            <!-- Компактная кнопка data.json -->
+            <div class="flex items-center gap-2 self-start sm:self-center">
+                <span id="dataStatus" class="hidden sm:inline-block text-[11px] text-twitch-muted bg-twitch-surface border border-twitch-border px-2.5 py-1.5 rounded-lg">
+                    База: TwitchTracker 100
+                </span>
+                <button onclick="openJsonModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-twitch-surface hover:bg-twitch-surfaceHover text-twitch-muted hover:text-white border border-twitch-border transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-twitch-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+                    </svg>
+                    data.json
+                </button>
+            </div>
+        </header>
+
+        <!-- Переключатель двух вкладок в единой тёмной капсуле -->
+        <nav class="bg-twitch-surface border border-twitch-border p-1.5 rounded-2xl flex flex-col sm:flex-row gap-1.5">
+            <button id="tabBtnOverview" onclick="switchTab('overview')" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition cursor-pointer bg-twitch-purple text-white neon-purple">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+                </svg>
+                Обзор RU-каналов
+            </button>
+            <button id="tabBtnStream" onclick="switchTab('stream')" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition cursor-pointer text-twitch-orange hover:text-white hover:bg-twitch-surfaceHover">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                </svg>
+                Разбор стрима (Кейсы и графики)
+            </button>
+        </nav>
+
+        <!-- ==================== ВКЛАДКА 1: ОБЗОР КАНАЛОВ ==================== -->
+        <section id="viewOverview" class="space-y-6">
+
+            <!-- Строка поиска на всю ширину -->
+            <div class="relative">
+                <svg class="w-5 h-5 text-twitch-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"></path>
+                </svg>
+                <input id="searchInput" type="text" placeholder="Поиск по нику..." class="w-full bg-twitch-surface border border-twitch-border rounded-xl pl-12 pr-4 py-3 text-sm text-white placeholder-twitch-muted focus:outline-none focus:border-twitch-purple transition">
+            </div>
+
+            <!-- Фиолетовая полупрозрачная инфо-плашка -->
+            <div class="bg-twitch-purple/10 border border-twitch-purple/30 rounded-2xl px-4 py-3.5 flex items-start gap-3">
+                <svg class="w-5 h-5 text-twitch-purple shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <p class="text-xs sm:text-sm text-twitch-text/90 leading-relaxed">
+                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление каждые 30 минут (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Это не точный подсчёт ботов: погрешность показана у каждой оценки. Подробно — в блоке «Как считаем» ниже.</p>
+            </div>
+
+            <!-- Как считаем -->
+            <details id="methodBox" class="bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-3.5 group">
+                <summary class="cursor-pointer text-sm font-bold text-white select-none">Как считаем ботов и почему это оценка <span class="text-twitch-muted font-normal">(нажми, чтобы раскрыть)</span></summary>
+                <div class="mt-3 space-y-3 text-xs sm:text-sm text-twitch-text/90 leading-relaxed">
+                    <div id="methodLive" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+                    <p><strong class="text-white">1. Что измеряется.</strong> Каждые 30 минут скрипт берёт онлайн всех RU-стримов от 500 зрителей из Twitch API и <span id="mListen">16</span> минут читает их чаты, считая <em>разных</em> людей, которые что-то написали.</p>
+                    <p><strong class="text-white">2. Что такое «норма».</strong> Для каждого канала считается доля пишущих: люди в чате ÷ онлайн. Норма — это <strong class="text-white">нижняя граница обычного</strong> (25-й процентиль) этой доли среди каналов той же категории (Just Chatting, Dota 2, CS и т.д.), где набралось хотя бы 3 замера. То есть канал получает оценку выше 0%, только если его чат тише, чем у трёх из четырёх каналов его категории — просто «тихая аудитория» в пределах обычного разброса считается нормой. Если в категории меньше 6 таких каналов, берётся такая же граница по всем RU-каналам. Цифры живые и пересчитываются при каждом обновлении — смотри таблицу норм ниже.</p>
+                    <div id="methodNorms" class="flex flex-wrap gap-2"></div>
+                    <p><strong class="text-white">3. Как получается процент.</strong> Если у канала пишет 2% зрителей, а норма его категории 3%, его чат на ⅓ тише обычного → оценка ~33% подозрительных. Если пишет столько же или больше нормы — 0%.</p>
+                    <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным.</p>
+                    <p><strong class="text-white">5. Точность.</strong> Чем больше замеров, тем уже погрешность: <span class="text-twitch-red font-semibold">низкая</span> (2–3 замера, ±25 п.п.), <span class="text-twitch-orange font-semibold">средняя</span> (4–11, ±15 п.п.), <span class="text-twitch-green font-semibold">высокая</span> (12+, ±10 п.п.). Пример: «25% ±15» значит, что реально может быть от 10% до 40%.</p>
+                    <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: ботов, которые сами пишут в чат. Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
+                </div>
+            </details>
+
+            <!-- Сетка 2x2 из 4 крупных KPI-карточек -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- KPI 1: Суммарный AVG -->
+                <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-5 flex items-start justify-between">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">Суммарный AVG (30 дн.)</p>
+                        <p id="kpiTotalAvg" class="text-3xl sm:text-4xl font-extrabold text-white mt-2">~948.9K</p>
+                        <p id="kpiTotalCount" class="text-xs text-twitch-muted mt-1.5">100 каналов в выборке</p>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-twitch-purple/15 border border-twitch-purple/30 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4 text-twitch-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Оценка живых -->
+                <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-5 flex items-start justify-between">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">Оценка живых</p>
+                        <p id="kpiLive" class="text-3xl sm:text-4xl font-extrabold text-twitch-green mt-2">~644.1K</p>
+                        <p id="kpiLivePct" class="text-xs text-twitch-muted mt-1.5">~81.8% от AVG</p>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-twitch-green/15 border border-twitch-green/30 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4 text-twitch-green" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Оценка аномалий / ботов -->
+                <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-5 flex items-start justify-between">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">Оценка аномалий / ботов</p>
+                        <p id="kpiBots" class="text-3xl sm:text-4xl font-extrabold text-twitch-red mt-2">~143.6K</p>
+                        <p id="kpiBotsPct" class="text-xs text-twitch-muted mt-1.5">~18.2% от AVG</p>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-twitch-red/15 border border-twitch-red/30 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4 text-twitch-red" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Средний % риска -->
+                <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-5 flex items-start justify-between">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">Средний % риска</p>
+                        <p id="kpiAvgRisk" class="text-3xl sm:text-4xl font-extrabold text-twitch-orange mt-2">15.1%</p>
+                        <p id="kpiHighRiskCount" class="text-xs text-twitch-muted mt-1.5">13 каналов с риском 16%+</p>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-twitch-orange/15 border border-twitch-orange/30 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4 text-twitch-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Панель фильтров -->
+            <div class="bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2" id="filterBar">
+                    <button data-filter="all" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-twitch-purple text-white">
+                        Все (100)
+                    </button>
+                    <button data-filter="top15k" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border">
+                        Топы 15K+ AVG
+                    </button>
+                    <button data-filter="mid" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border">
+                        5K–15K AVG
+                    </button>
+                    <button data-filter="risk16" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border">
+                        Риск 16%+
+                    </button>
+                    <button data-filter="rated" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border">
+                        С оценкой ботов
+                    </button>
+                </div>
+                <p class="text-xs text-twitch-muted">
+                    Клик по любой строке открывает <span class="text-twitch-purple font-semibold">«Разбор стрима»</span>
+                </p>
+            </div>
+
+            <!-- Таблица каналов -->
+            <div class="bg-twitch-surface border border-twitch-border rounded-2xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[820px]">
+                        <thead>
+                            <tr class="border-b border-twitch-border text-[11px] uppercase tracking-wider text-twitch-muted bg-twitch-bg/50">
+                                <th data-sort="rank" class="py-3.5 px-4 font-bold cursor-pointer hover:text-white select-none">#</th>
+                                <th data-sort="name" class="py-3.5 px-4 font-bold cursor-pointer hover:text-white select-none">Канал</th>
+                                <th data-sort="avg" class="py-3.5 px-4 font-bold cursor-pointer hover:text-white select-none">AVG (30 дн.)</th>
+                                <th data-sort="hours" class="py-3.5 px-4 font-bold cursor-pointer hover:text-white select-none">Эфир (ч)</th>
+                                <th data-sort="peak" class="py-3.5 px-4 font-bold cursor-pointer hover:text-white select-none">All-Time Пик</th>
+                                <th data-sort="followers" class="py-3.5 px-4 font-bold cursor-pointer hover:text-white select-none">Фолловеры</th>
+                                <th data-sort="botPct" class="py-3.5 px-4 font-bold cursor-pointer hover:text-white select-none">~Боты / аномалии</th>
+                                <th data-sort="live" class="py-3.5 px-4 font-bold cursor-pointer hover:text-white select-none">~Живые</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-twitch-border/70 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ВКЛАДКА 2: РАЗБОР СТРИМА ==================== -->
+        <section id="viewStream" class="hidden space-y-6">
+
+            <!-- Панель выбора канала и быстрых кейсов -->
+            <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto flex-1">
+                        <div class="flex flex-col gap-1">
+                            <label for="streamEventSelect" class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">
+                                Конкретный стрим / VOD-ивент
+                            </label>
+                            <select id="streamEventSelect" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-twitch-purple cursor-pointer"></select>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label for="streamSelect" class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">
+                                Канал
+                            </label>
+                            <select id="streamSelect" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-twitch-purple cursor-pointer"></select>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 self-start lg:self-end">
+                        <button onclick="openStreamModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-twitch-green/15 text-twitch-green hover:bg-twitch-green hover:text-black border border-twitch-green/40 transition cursor-pointer">
+                            + Добавить стрим
+                        </button>
+                        <button onclick="exportStreamsJson()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-twitch-bg hover:bg-twitch-surfaceHover text-twitch-muted hover:text-white border border-twitch-border transition cursor-pointer">
+                            Экспорт стримов
+                        </button>
+                        <label class="px-3 py-2 rounded-xl text-xs font-semibold bg-twitch-bg hover:bg-twitch-surfaceHover text-twitch-muted hover:text-white border border-twitch-border transition cursor-pointer">
+                            Импорт
+                            <input id="importStreamsInput" type="file" accept="application/json" class="hidden" onchange="importStreamsFile(event)">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Быстрые кнопки кейсов -->
+                <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-twitch-border/70" id="recentStreamsBar"><span class="text-xs text-twitch-muted">Последние записанные стримы появятся здесь, когда трекер начнёт писать data.json.</span></div>
+            </div>
+
+            <!-- Полоса характеристик конкретного стрима -->
+            <div id="streamStatsStrip" class="bg-twitch-bg/80 border border-twitch-border rounded-2xl px-4 py-3 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div>
+                    <span class="text-twitch-muted block uppercase text-[10px] font-bold">Дата эфира</span>
+                    <span id="stripDate" class="text-white font-bold mt-0.5 block">—</span>
+                </div>
+                <div>
+                    <span class="text-twitch-muted block uppercase text-[10px] font-bold">Пик стрима</span>
+                    <span id="stripPeak" class="text-twitch-purple font-bold mt-0.5 block">—</span>
+                </div>
+                <div>
+                    <span class="text-twitch-muted block uppercase text-[10px] font-bold">AVG стрима</span>
+                    <span id="stripAvg" class="text-white font-bold mt-0.5 block">—</span>
+                </div>
+                <div>
+                    <span class="text-twitch-muted block uppercase text-[10px] font-bold">Длительность</span>
+                    <span id="stripDuration" class="text-white font-bold mt-0.5 block">—</span>
+                </div>
+                <div>
+                    <span class="text-twitch-muted block uppercase text-[10px] font-bold">Оценка аномалий</span>
+                    <span id="stripAnomaly" class="text-twitch-red font-bold mt-0.5 block">—</span>
+                </div>
+            </div>
+
+            <!-- 4 мини-KPI выбранного стрима -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-4">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">AVG / Эфир (30 дн.)</p>
+                    <p id="sKpiAvg" class="text-2xl font-extrabold text-white mt-1.5">—</p>
+                    <p id="sKpiHours" class="text-xs text-twitch-muted mt-1">—</p>
+                </div>
+                <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-4">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">All-Time Пик</p>
+                    <p id="sKpiPeak" class="text-2xl font-extrabold text-twitch-purple mt-1.5">—</p>
+                    <p id="sKpiFollowers" class="text-xs text-twitch-muted mt-1">—</p>
+                </div>
+                <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-4">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">~Живые зрители</p>
+                    <p id="sKpiLive" class="text-2xl font-extrabold text-twitch-green mt-1.5">—</p>
+                    <p id="sKpiLivePct" class="text-xs text-twitch-muted mt-1">—</p>
+                </div>
+                <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-4">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-twitch-muted">~Подозрительные / боты</p>
+                    <p id="sKpiBots" class="text-2xl font-extrabold text-twitch-red mt-1.5">—</p>
+                    <p id="sKpiBotPct" class="text-xs text-twitch-muted mt-1">—</p>
+                </div>
+            </div>
+
+            <!-- График Chart.js -->
+            <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 id="chartTitle" class="text-base sm:text-lg font-bold text-white">Динамика онлайна за стрим</h2>
+                        <p id="chartSubtitle" class="text-xs text-twitch-muted mt-0.5">Онлайн по замерам трекера; живые и подозрительные — оценка по чату за весь стрим</p>
+                    </div>
+                    <span id="chartBadge" class="self-start sm:self-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-twitch-purple/20 text-twitch-purple border border-twitch-purple/40">
+                        Модельная оценка · Реконструкция
+                    </span>
+                </div>
+                <div class="relative w-full h-[310px] sm:h-[390px]">
+                    <canvas id="streamChart"></canvas>
+                </div>
+                <div id="anomalyMarkersBar" class="mt-4 flex flex-wrap gap-2 text-xs"></div>
+            </div>
+
+            <!-- Чек-лист признаков аномалий -->
+            <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-5">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-white mb-4 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-twitch-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                    </svg>
+                    Чек-лист признаков аномалий трафика
+                </h3>
+                <div id="anomalyChecklist" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Модальное окно "+ Добавить стрим" -->
+    <div id="streamModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-twitch-surface border border-twitch-border rounded-2xl max-w-xl w-full p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-white">+ Добавить стрим / VOD-разбор</h3>
+                    <p class="text-xs text-twitch-muted mt-0.5">Сохраняется в localStorage браузера и может быть экспортировано в JSON</p>
+                </div>
+                <button onclick="closeStreamModal()" class="text-twitch-muted hover:text-white p-1 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                    <label class="text-twitch-muted block mb-1">Канал (из Топ-100 или свой)</label>
+                    <input id="mChannel" type="text" placeholder="BUSTER" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-twitch-muted block mb-1">Название стрима / ивента</label>
+                    <input id="mTitle" type="text" placeholder="SLAY 2026 — Афтерпати" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-twitch-muted block mb-1">Дата эфира</label>
+                    <input id="mDate" type="text" value="18.12.2026" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-twitch-muted block mb-1">Длительность</label>
+                    <input id="mDuration" type="text" value="6.0 ч" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-twitch-muted block mb-1">Пик онлайна</label>
+                    <input id="mPeak" type="number" value="250000" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-twitch-muted block mb-1">AVG стрима</label>
+                    <input id="mAvg" type="number" value="120000" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2 text-sm text-white">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="text-twitch-muted block mb-1">Оценка аномалий / ботов (%)</label>
+                    <input id="mBotPct" type="number" min="0" max="90" value="20" class="w-full bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2 text-sm text-white">
+                </div>
+            </div>
+
+            <div id="streamModalError" class="hidden text-xs text-twitch-red bg-twitch-red/10 border border-twitch-red/30 rounded-lg px-3 py-2"></div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button onclick="closeStreamModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border cursor-pointer">
+                    Отмена
+                </button>
+                <button onclick="saveCustomStream()" class="px-4 py-2 rounded-xl text-xs font-bold bg-twitch-purple hover:bg-twitch-purpleHover text-white cursor-pointer">
+                    Сохранить стрим
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно загрузки data.json -->
+    <div id="jsonModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-twitch-surface border border-twitch-border rounded-2xl max-w-xl w-full p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-white">Загрузка data.json</h3>
+                    <p class="text-xs text-twitch-muted mt-0.5">Автозагрузка раз в 5 минут или ручная вставка JSON из twitch_ru_tracker.py</p>
+                </div>
+                <button onclick="closeJsonModal()" class="text-twitch-muted hover:text-white p-1 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <label class="text-xs text-twitch-muted whitespace-nowrap" title="Сколько людей в среднем пишет в чат за окно подсчёта, в % от онлайна. По умолчанию — медиана по всем каналам.">Норма чата (% от онлайна, авто):</label>
+                <input id="chatNormInput" type="number" min="0.1" max="100" step="0.1" value="" placeholder="авто" oninput="normTouched = true" class="w-20 bg-twitch-bg border border-twitch-border rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-twitch-purple">
+            </div>
+
+            <textarea id="jsonTextarea" rows="7" placeholder='{"strogo":{"channel":"STROGO","avg":38325,"peak":322154,"hours":205.6,"chatters":4800}}' class="w-full bg-twitch-bg border border-twitch-border rounded-xl p-3 text-xs font-mono text-white placeholder-twitch-muted/60 focus:outline-none focus:border-twitch-purple"></textarea>
+
+            <div id="jsonError" class="hidden text-xs text-twitch-red bg-twitch-red/10 border border-twitch-red/30 rounded-lg px-3 py-2"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button onclick="fetchDataJson(true)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-twitch-bg hover:bg-twitch-surfaceHover text-white border border-twitch-border transition cursor-pointer">
+                    Подтянуть data.json
+                </button>
+                <div class="flex items-center gap-2">
+                    <button onclick="resetToDefaultData()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-twitch-bg hover:bg-twitch-surfaceHover text-twitch-muted hover:text-white border border-twitch-border transition cursor-pointer">
+                        Сбросить к базе TwitchTracker
+                    </button>
+                    <button onclick="applyManualJson()" class="px-4 py-2 rounded-xl text-xs font-bold bg-twitch-purple hover:bg-twitch-purpleHover text-white transition cursor-pointer">
+                        Применить JSON
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Точные данные всех 100 каналов (TwitchTracker, декабрь 2026)
+        const DEFAULT_CHANNELS = [
+            { rank: 1, name: "STROGO", avg: 38325, hours: 205.6, peak: 322154, followers: "2.41M", botPct: 15 },
+            { rank: 2, name: "HONEYMAD", avg: 195901, hours: 12.0, peak: 642165, followers: "2.32M", botPct: 25 },
+            { rank: 3, name: "BUSTER", avg: 75946, hours: 66.8, peak: 1165434, followers: "5.59M", botPct: 22 },
+            { rank: 4, name: "NIX", avg: 35806, hours: 93.7, peak: 399855, followers: "1.30M", botPct: 15 },
+            { rank: 5, name: "BYSL4M", avg: 16919, hours: 163.6, peak: 106769, followers: "576K", botPct: 14 },
+            { rank: 6, name: "RAMZES", avg: 18814, hours: 128.6, peak: 92242, followers: "685K", botPct: 14 },
+            { rank: 7, name: "BRATISHKINOFF", avg: 12166, hours: 197.4, peak: 146916, followers: "3.85M", botPct: 12 },
+            { rank: 8, name: "EVELONE2004", avg: 43167, hours: 33.8, peak: 484552, followers: "2.65M", botPct: 18 },
+            { rank: 9, name: "RECRENT", avg: 10156, hours: 214.4, peak: 119109, followers: "2.04M", botPct: 12 },
+            { rank: 10, name: "SASAVOT", avg: 12551, hours: 156.4, peak: 99873, followers: "1.90M", botPct: 14 },
+            { rank: 11, name: "SKYWHYWALKER", avg: 10804, hours: 172.6, peak: 80274, followers: "1.44M", botPct: 15 },
+            { rank: 12, name: "DEEPINS02", avg: 18749, hours: 79.2, peak: 126995, followers: "3.33M", botPct: 15 },
+            { rank: 13, name: "DOTA2_PARAGON_RU", avg: 13386, hours: 120.4, peak: 263498, followers: "559K", botPct: 18 },
+            { rank: 14, name: "LEVA2K", avg: 3512, hours: 483.3, peak: 71036, followers: "576K", botPct: 14 },
+            { rank: 15, name: "MISTAFAKER", avg: 5488, hours: 298.7, peak: 244591, followers: "185K", botPct: 16 },
+            { rank: 16, name: "SOLO", avg: 14451, hours: 96.4, peak: 70039, followers: "369K", botPct: 14 },
+            { rank: 17, name: "ANARABDULLAEV", avg: 22676, hours: 51.2, peak: 110077, followers: "1.60M", botPct: 16 },
+            { rank: 18, name: "T2X2", avg: 12618, hours: 110.4, peak: 46612, followers: "2.47M", botPct: 12 },
+            { rank: 19, name: "SHADOWKEKW", avg: 24238, hours: 41.7, peak: 440117, followers: "1.41M", botPct: 15 },
+            { rank: 20, name: "MELHARUCOS", avg: 4696, hours: 311.8, peak: 44006, followers: "481K", botPct: 12 },
+            { rank: 21, name: "FRAMETAMER666", avg: 4873, hours: 285.6, peak: 58858, followers: "1.82M", botPct: 12 },
+            { rank: 22, name: "CS2_PARAGON_RU", avg: 7692, hours: 166.2, peak: 136360, followers: "315K", botPct: 18 },
+            { rank: 23, name: "RAVSHANN", avg: 13379, hours: 76.8, peak: 65144, followers: "1.41M", botPct: 14 },
+            { rank: 24, name: "STEEL", avg: 8151, hours: 143.2, peak: 68337, followers: "856K", botPct: 14 },
+            { rank: 25, name: "DANGERLYOHA", avg: 20028, hours: 34.7, peak: 120658, followers: "1.77M", botPct: 14 },
+            { rank: 26, name: "DMITRY_LIXXX", avg: 4164, hours: 263.2, peak: 162728, followers: "2.00M", botPct: 12 },
+            { rank: 27, name: "EGORKREED", avg: 11372, hours: 73.0, peak: 102355, followers: "1.68M", botPct: 20 },
+            { rank: 28, name: "DAWGONOSIK", avg: 5604, hours: 174.8, peak: 26774, followers: "170K", botPct: 14 },
+            { rank: 29, name: "MOKRIVSKYI", avg: 23176, hours: 20.9, peak: 147167, followers: "1.31M", botPct: 14 },
+            { rank: 30, name: "WELOVEGAMES", avg: 4310, hours: 223.3, peak: 28413, followers: "555K", botPct: 12 },
+            { rank: 31, name: "DUNDUK", avg: 3650, hours: 256.2, peak: 36651, followers: "214K", botPct: 12 },
+            { rank: 32, name: "KARMIKKOALA", avg: 3030, hours: 302.3, peak: 13385, followers: "250K", botPct: 12 },
+            { rank: 33, name: "BETBOOM_DOTA_RU", avg: 3932, hours: 224.4, peak: 34548, followers: "115K", botPct: 18 },
+            { rank: 34, name: "AVICE", avg: 4868, hours: 154.8, peak: 28825, followers: "344K", botPct: 14 },
+            { rank: 35, name: "STRAY228", avg: 3637, hours: 210.9, peak: 52950, followers: "1.80M", botPct: 14 },
+            { rank: 36, name: "5OPKA", avg: 5582, hours: 122.0, peak: 48672, followers: "1.04M", botPct: 14 },
+            { rank: 37, name: "M3WSU", avg: 6389, hours: 92.6, peak: 27633, followers: "363K", botPct: 14 },
+            { rank: 38, name: "GADJIEV57", avg: 9229, hours: 55.1, peak: 29261, followers: "89.6K", botPct: 18 },
+            { rank: 39, name: "PATHOFEXILEBOTA", avg: 3569, hours: 182.8, peak: 22171, followers: "167K", botPct: 12 },
+            { rank: 40, name: "DMITRY_BALE", avg: 2585, hours: 260.4, peak: 15303, followers: "222K", botPct: 12 },
+            { rank: 41, name: "GTA6NEWS", avg: 1094, hours: 647.8, peak: 1666, followers: "25.4K", botPct: 22 },
+            { rank: 42, name: "1WIN_DOTA_RU", avg: 15823, hours: 19.2, peak: 52511, followers: "42.4K", botPct: 18 },
+            { rank: 43, name: "KOMA", avg: 4175, hours: 136.3, peak: 23781, followers: "318K", botPct: 14 },
+            { rank: 44, name: "LENAGOL0VACH", avg: 5512, hours: 95.7, peak: 28244, followers: "821K", botPct: 14 },
+            { rank: 45, name: "JUDAH_XX", avg: 2314, hours: 261.4, peak: 57566, followers: "117K", botPct: 12 },
+            { rank: 46, name: "BLACKUFA", avg: 3603, hours: 155.6, peak: 18921, followers: "416K", botPct: 12 },
+            { rank: 47, name: "STANDOFF2ESPORTS_RU", avg: 15487, hours: 15.2, peak: 29871, followers: "377K", botPct: 18 },
+            { rank: 48, name: "JUST_NS", avg: 3430, hours: 160.5, peak: 114216, followers: "790K", botPct: 14 },
+            { rank: 49, name: "MADARAPOE", avg: 2070, hours: 281.5, peak: 24942, followers: "112K", botPct: 12 },
+            { rank: 50, name: "JOLYGAMES", avg: 12559, hours: 23.8, peak: 32162, followers: "204K", botPct: 15 },
+            { rank: 51, name: "SLEDUCK", avg: 3267, hours: 164.2, peak: 23713, followers: "173K", botPct: 14 },
+            { rank: 52, name: "ARROWWOODS", avg: 2761, hours: 199.0, peak: 41563, followers: "112K", botPct: 13 },
+            { rank: 53, name: "ALINARINRIN", avg: 2511, hours: 220.7, peak: 28384, followers: "478K", botPct: 12 },
+            { rank: 54, name: "STINTIK", avg: 4541, hours: 106.2, peak: 69079, followers: "1.73M", botPct: 12 },
+            { rank: 55, name: "ENZZAI", avg: 4151, hours: 118.0, peak: 49950, followers: "574K", botPct: 13 },
+            { rank: 56, name: "GUACAMOLEMOLLY", avg: 7288, hours: 55.2, peak: 62049, followers: "598K", botPct: 15 },
+            { rank: 57, name: "ILAME", avg: 1994, hours: 268.7, peak: 10780, followers: "448K", botPct: 12 },
+            { rank: 58, name: "GPKDOTA21", avg: 5374, hours: 82.4, peak: 25325, followers: "128K", botPct: 14 },
+            { rank: 59, name: "STARIY_BOG", avg: 8267, hours: 42.7, peak: 93611, followers: "899K", botPct: 15 },
+            { rank: 60, name: "GILTICUS", avg: 2196, hours: 234.9, peak: 8198, followers: "284K", botPct: 12 },
+            { rank: 61, name: "BOBITO217", avg: 3518, hours: 134.8, peak: 8462, followers: "616", botPct: 24 },
+            { rank: 62, name: "NENORMOVA", avg: 2257, hours: 219.4, peak: 34766, followers: "64.1K", botPct: 14 },
+            { rank: 63, name: "LASQA", avg: 1730, hours: 278.6, peak: 22899, followers: "95.0K", botPct: 12 },
+            { rank: 64, name: "JEFREEEEEEEEE", avg: 4070, hours: 101.0, peak: 11596, followers: "28.5K", botPct: 20 },
+            { rank: 65, name: "EDISON", avg: 7660, hours: 40.8, peak: 39438, followers: "916K", botPct: 15 },
+            { rank: 66, name: "JUICE", avg: 1650, hours: 284.0, peak: 24873, followers: "170K", botPct: 12 },
+            { rank: 67, name: "MAFANYAKING", avg: 6778, hours: 48.4, peak: 58977, followers: "616K", botPct: 15 },
+            { rank: 68, name: "ZXCURSED", avg: 7246, hours: 42.9, peak: 73050, followers: "595K", botPct: 15 },
+            { rank: 69, name: "ZLOYN", avg: 3439, hours: 117.0, peak: 74131, followers: "1.45M", botPct: 14 },
+            { rank: 70, name: "TPABOMAH", avg: 3694, hours: 106.2, peak: 33436, followers: "927K", botPct: 12 },
+            { rank: 71, name: "D1PRO4", avg: 2368, hours: 178.7, peak: 34878, followers: "110K", botPct: 14 },
+            { rank: 72, name: "GAGIK", avg: 2326, hours: 179.7, peak: 15901, followers: "135K", botPct: 13 },
+            { rank: 73, name: "C_A_K_E", avg: 1916, hours: 223.8, peak: 44902, followers: "503K", botPct: 12 },
+            { rank: 74, name: "CHOPPERINHO", avg: 2720, hours: 149.1, peak: 156070, followers: "512K", botPct: 15 },
+            { rank: 75, name: "S_CHILLA", avg: 2254, hours: 184.9, peak: 71487, followers: "134K", botPct: 14 },
+            { rank: 76, name: "WATCHFULTV", avg: 2463, hours: 166.9, peak: 18741, followers: "315K", botPct: 12 },
+            { rank: 77, name: "LIZOK_SSK", avg: 4043, hours: 90.4, peak: 29068, followers: "168K", botPct: 16 },
+            { rank: 78, name: "DAXAK", avg: 3179, hours: 121.4, peak: 43690, followers: "335K", botPct: 14 },
+            { rank: 79, name: "OFF_KUKA358", avg: 1738, hours: 241.1, peak: 5711, followers: "508K", botPct: 15 },
+            { rank: 80, name: "YBICANOOOOBOV", avg: 2456, hours: 160.7, peak: 24377, followers: "688K", botPct: 12 },
+            { rank: 81, name: "PRADEN", avg: 1774, hours: 231.4, peak: 17322, followers: "40.0K", botPct: 16 },
+            { rank: 82, name: "JEENS", avg: 2513, hours: 154.2, peak: 7502, followers: "114K", botPct: 13 },
+            { rank: 83, name: "EROKEZ61", avg: 2799, hours: 131.7, peak: 12305, followers: "81.7K", botPct: 15 },
+            { rank: 84, name: "HYPETRIED", avg: 3098, hours: 115.4, peak: 18424, followers: "290K", botPct: 13 },
+            { rank: 85, name: "DEADP47_", avg: 2099, hours: 182.5, peak: 24401, followers: "211K", botPct: 12 },
+            { rank: 86, name: "PROST_DANY", avg: 4025, hours: 81.7, peak: 8459, followers: "59.9K", botPct: 18 },
+            { rank: 87, name: "MISOLO3", avg: 1011, hours: 401.5, peak: 31520, followers: "166K", botPct: 16 },
+            { rank: 88, name: "DEKO", avg: 4941, hours: 59.6, peak: 44924, followers: "811K", botPct: 14 },
+            { rank: 89, name: "DKINCC", avg: 7514, hours: 29.5, peak: 50017, followers: "872K", botPct: 15 },
+            { rank: 90, name: "MORPHE_YA", avg: 4098, hours: 76.5, peak: 40318, followers: "1.02M", botPct: 14 },
+            { rank: 91, name: "WHOPLOHOYPAREN", avg: 4050, hours: 76.7, peak: 87478, followers: "1.09M", botPct: 15 },
+            { rank: 92, name: "JUSTCOOMAN", avg: 2288, hours: 155.9, peak: 27053, followers: "446K", botPct: 13 },
+            { rank: 93, name: "JAMSIDE", avg: 2090, hours: 171.0, peak: 49975, followers: "365K", botPct: 12 },
+            { rank: 94, name: "VOODOOSH", avg: 2420, hours: 141.0, peak: 59581, followers: "502K", botPct: 12 },
+            { rank: 95, name: "9PASHA", avg: 1526, hours: 237.3, peak: 15285, followers: "111K", botPct: 12 },
+            { rank: 96, name: "ST4R1337", avg: 3881, hours: 75.3, peak: 6001, followers: "27.5K", botPct: 22 },
+            { rank: 97, name: "MAKATAO", avg: 1230, hours: 288.2, peak: 12292, followers: "502K", botPct: 13 },
+            { rank: 98, name: "KELIENCS", avg: 1705, hours: 195.6, peak: 15908, followers: "149K", botPct: 14 },
+            { rank: 99, name: "BY_OWL", avg: 3485, hours: 81.5, peak: 48390, followers: "754K", botPct: 14 },
+            { rank: 100, name: "ORKPOD", avg: 2111, hours: 147.2, peak: 15224, followers: "297K", botPct: 12 }
+        ];
+
+        // Обогащение каналов расчётными полями
+        // Процент ботов НЕ задаётся вручную: он появляется только из data.json (люди в чате / онлайн)
+        DEFAULT_CHANNELS.forEach(c => { c.botPct = null; });
+
+        function enrichChannel(c) {
+            if (c.botPct === null || c.botPct === undefined) return { ...c, botPct: null, bots: null, live: null };
+            const bots = Math.round(c.avg * c.botPct / 100);
+            const live = Math.max(0, c.avg - bots);
+            return { ...c, bots, live };
+        }
+        const hasPct = c => c && typeof c.botPct === "number";
+        const pctTxt = v => (typeof v === "number" ? v + "%" : "нет данных");
+
+        let channels = DEFAULT_CHANNELS.map(enrichChannel);
+        let activeFilter = "all";
+        let sortKey = "rank";
+        let sortDir = 1;
+        let selectedChannelName = "BUSTER";
+        let selectedEventId = null;
+        let streamChartInstance = null;
+
+        const STORAGE_STREAMS_KEY = "twitch_botcheck_custom_streams_v1";
+
+        // Реальные стримы из data.json (заполняются трекером)
+        let TRACKER_STREAMS = [];
+
+        function loadCustomStreams() {
+            try {
+                const raw = localStorage.getItem(STORAGE_STREAMS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (_) {
+                return [];
+            }
+        }
+
+        function saveCustomStreamsToStorage(list) {
+            try {
+                localStorage.setItem(STORAGE_STREAMS_KEY, JSON.stringify(list));
+            } catch (_) {}
+        }
+
+        function getAllStreams() {
+            return [...TRACKER_STREAMS, ...loadCustomStreams()];
+        }
+
+        function fmtNum(n) {
+            return Math.round(n).toLocaleString("ru-RU");
+        }
+
+        function fmtCompact(n) {
+            const num = Number(n) || 0;
+            const abs = Math.abs(num);
+            if (abs >= 1e6) return (num / 1e6).toFixed(2).replace(/\.00$/, "") + "M";
+            if (abs >= 1e3) return (num / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+            return String(Math.round(num));
+        }
+
+        function parseFollowers(str) {
+            if (typeof str === "number") return str;
+            const s = String(str).toUpperCase().replace(",", ".").trim();
+            if (s.endsWith("M")) return parseFloat(s) * 1000000;
+            if (s.endsWith("K")) return parseFloat(s) * 1000;
+            return parseFloat(s) || 0;
+        }
+
+        // Переключение вкладок
+        function switchTab(tab) {
+            const isOverview = tab === "overview";
+            document.getElementById("viewOverview").classList.toggle("hidden", !isOverview);
+            document.getElementById("viewStream").classList.toggle("hidden", isOverview);
+
+            const btnO = document.getElementById("tabBtnOverview");
+            const btnS = document.getElementById("tabBtnStream");
+
+            if (isOverview) {
+                btnO.className = "flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition cursor-pointer bg-twitch-purple text-white neon-purple";
+                btnS.className = "flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition cursor-pointer text-twitch-orange hover:text-white hover:bg-twitch-surfaceHover";
+            } else {
+                btnS.className = "flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition cursor-pointer bg-twitch-purple text-white neon-purple";
+                btnO.className = "flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition cursor-pointer text-twitch-muted hover:text-white hover:bg-twitch-surfaceHover";
+                renderStreamView(selectedChannelName);
+            }
+        }
+
+        // Фильтрация и рендер таблицы + KPI
+        function getFilteredChannels() {
+            const q = document.getElementById("searchInput").value.trim().toLowerCase();
+            return channels.filter(c => {
+                if (q && !c.name.toLowerCase().includes(q)) return false;
+                if (activeFilter === "top15k" && c.avg < 15000) return false;
+                if (activeFilter === "mid" && (c.avg < 5000 || c.avg >= 15000)) return false;
+                if (activeFilter === "risk16" && !(hasPct(c) && c.botPct >= 16)) return false;
+                if (activeFilter === "rated" && !hasPct(c)) return false;
+                return true;
+            });
+        }
+
+        function renderOverview() {
+            const filtered = getFilteredChannels();
+
+            // Пересчёт 4 KPI по текущей выборке
+            const totalAvg = filtered.reduce((acc, c) => acc + c.avg, 0);
+            const known = filtered.filter(hasPct);
+            const knownAvg = known.reduce((acc, c) => acc + c.avg, 0);
+            const totalBots = known.reduce((acc, c) => acc + c.bots, 0);
+            const totalLive = known.reduce((acc, c) => acc + c.live, 0);
+            const livePct = knownAvg > 0 ? (totalLive / knownAvg * 100).toFixed(1) : null;
+            const botsPct = knownAvg > 0 ? (totalBots / knownAvg * 100).toFixed(1) : null;
+            const avgRisk = known.length > 0 ? (known.reduce((acc, c) => acc + c.botPct, 0) / known.length).toFixed(1) : null;
+            const highRiskCount = known.filter(c => c.botPct >= 16).length;
+
+            document.getElementById("kpiTotalAvg").textContent = "~" + fmtCompact(totalAvg);
+            document.getElementById("kpiTotalCount").textContent = `${filtered.length} каналов в выборке`;
+            const waitTxt = "ждём данные чата из data.json";
+            document.getElementById("kpiLive").textContent = known.length ? "~" + fmtCompact(totalLive) : "—";
+            document.getElementById("kpiLivePct").textContent = known.length ? `~${livePct}% от AVG · ${known.length} каналов с данными` : waitTxt;
+            document.getElementById("kpiBots").textContent = known.length ? "~" + fmtCompact(totalBots) : "—";
+            document.getElementById("kpiBotsPct").textContent = known.length ? `~${botsPct}% от AVG` : waitTxt;
+            document.getElementById("kpiAvgRisk").textContent = known.length ? `${avgRisk}%` : "—";
+            document.getElementById("kpiHighRiskCount").textContent = `${highRiskCount} ${highRiskCount === 1 ? "канал" : (highRiskCount >= 2 && highRiskCount <= 4 ? "канала" : "каналов")} с риском 16%+`;
+
+            // Сортировка
+            const sorted = [...filtered].sort((a, b) => {
+                if (sortKey === "name") return a.name.localeCompare(b.name) * sortDir;
+                if (sortKey === "followers") return (parseFollowers(a.followers) - parseFollowers(b.followers)) * sortDir;
+                return ((a[sortKey] ?? -1) - (b[sortKey] ?? -1)) * sortDir;
+            });
+
+            // Обновление текста кнопки "Все (N)"
+            const allBtn = document.querySelector('[data-filter="all"]');
+            if (allBtn) allBtn.textContent = `Все (${channels.length})`;
+            const ratedBtn = document.querySelector('[data-filter="rated"]');
+            if (ratedBtn) ratedBtn.textContent = `С оценкой ботов (${channels.filter(hasPct).length})`;
+
+            const tbody = document.getElementById("tableBody");
+            if (sorted.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-twitch-muted">Каналы не найдены</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = sorted.map(c => {
+                let badgeClass = "bg-twitch-green/15 text-twitch-green border-twitch-green/30";
+                const confCls = c.conf === "высокая" ? "text-twitch-green" : (c.conf === "средняя" ? "text-twitch-orange" : "text-twitch-red");
+                if (!hasPct(c)) {
+                    badgeClass = "bg-twitch-bg text-twitch-muted border-twitch-border";
+                } else if (c.botPct >= 20) {
+                    badgeClass = "bg-twitch-red/15 text-twitch-red border-twitch-red/30";
+                } else if (c.botPct >= 16) {
+                    badgeClass = "bg-twitch-orange/15 text-twitch-orange border-twitch-orange/30";
+                }
+
+                return `
+                    <tr onclick="openChannelStream('${c.name}')" class="hover:bg-twitch-surfaceHover transition cursor-pointer group">
+                        <td class="py-3.5 px-4 text-twitch-muted font-semibold">${c.rank}</td>
+                        <td class="py-3.5 px-4 font-bold text-white group-hover:text-twitch-purple transition">${c.name}${c.src === "live" ? ' <span class="ml-1 text-[10px] font-bold text-twitch-green align-middle">● LIVE</span>' : ""}</td>
+                        <td class="py-3.5 px-4 font-semibold text-white">${fmtNum(c.avg)}</td>
+                        <td class="py-3.5 px-4 text-twitch-muted">${c.hours.toFixed(1)}h</td>
+                        <td class="py-3.5 px-4 text-twitch-muted font-medium">${fmtNum(c.peak)}</td>
+                        <td class="py-3.5 px-4 text-twitch-muted">${c.followers}</td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${badgeClass}">
+                                ${hasPct(c) ? `~${fmtCompact(c.bots)} · ${c.botPct}%` : (c.restricted ? "чат ограничен" : "нет данных")}
+                            </span>
+                            ${hasPct(c) ? `<div class="mt-1 text-[10px] text-twitch-muted whitespace-nowrap">±${c.pm} п.п. · <span class="${confCls}">точность ${c.conf}</span></div>` : (c.restricted ? `<div class="mt-1 text-[10px] text-twitch-muted">только сабы/эмоуты</div>` : "")}
+                        </td>
+                        <td class="py-3.5 px-4 font-bold ${hasPct(c) ? 'text-twitch-green' : 'text-twitch-muted'}">${hasPct(c) ? '~' + fmtNum(c.live) : '—'}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        // Заполнение выпадающего списка на 2-й вкладке
+        function populateSelect() {
+            const select = document.getElementById("streamSelect");
+            select.innerHTML = channels.map(c =>
+                `<option value="${c.name}">#${c.rank} ${c.name} (AVG ${fmtCompact(c.avg)}${hasPct(c) ? ' · ~' + c.botPct + '%' : ''})</option>`
+            ).join("");
+            if (channels.some(c => c.name === selectedChannelName)) {
+                select.value = selectedChannelName;
+            }
+
+            const eventSelect = document.getElementById("streamEventSelect");
+            const allStreams = getAllStreams();
+            eventSelect.innerHTML = allStreams.map(st =>
+                `<option value="${st.id}">${st.channel} — ${st.title} (${st.date})</option>`
+            ).join("");
+            if (allStreams.some(st => st.id === selectedEventId)) {
+                eventSelect.value = selectedEventId;
+            }
+
+            const bar = document.getElementById("recentStreamsBar");
+            if (bar && TRACKER_STREAMS.length) {
+                bar.innerHTML = TRACKER_STREAMS.slice(0, 8).map(st =>
+                    `<button onclick="selectEventPreset('${st.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-twitch-purple/20 text-twitch-purple hover:bg-twitch-purple hover:text-white border border-twitch-purple/40 transition cursor-pointer">${st.channel} · ${st.date} · пик ${fmtCompact(st.peak)}</button>`
+                ).join("");
+            }
+        }
+
+        function openChannelStream(name) {
+            selectedChannelName = name;
+            const match = getAllStreams().find(st => st.channel === name);
+            if (match) selectedEventId = match.id;
+            switchTab("stream");
+        }
+
+        function selectEventPreset(eventId) {
+            const st = getAllStreams().find(x => x.id === eventId);
+            if (!st) return;
+            selectedEventId = st.id;
+            selectedChannelName = st.channel;
+            populateSelect();
+            renderStreamView(st.channel, st.id);
+        }
+
+        function buildChannelLatestStream(ch) {
+            return {
+                id: `empty-${ch.name}`,
+                channel: ch.name,
+                title: "стримов ещё не записано — запусти трекер",
+                date: "нет записи",
+                duration: "—",
+                peak: ch.peak,
+                avg: ch.avg,
+                botPct: ch.botPct,
+                empty: true,
+                labels: [],
+                total: [],
+                markers: []
+            };
+        }
+
+        // Отрисовка 2-й вкладки (полоса стрима + KPI + график + чек-лист)
+        function renderStreamView(name, explicitEventId = null) {
+            const ch = channels.find(c => c.name === name) || channels[0];
+            if (!ch) return;
+            selectedChannelName = ch.name;
+
+            const allStreams = getAllStreams();
+            let streamObj = explicitEventId ? allStreams.find(s => s.id === explicitEventId) : null;
+            if (!streamObj) {
+                streamObj = allStreams.find(s => s.id === selectedEventId && s.channel === ch.name) || allStreams.find(s => s.channel === ch.name) || buildChannelLatestStream(ch);
+            }
+            selectedEventId = streamObj.id;
+            populateSelect();
+
+            const sHas = hasPct(streamObj);
+            const streamBots = sHas ? Math.round(streamObj.avg * streamObj.botPct / 100) : null;
+            const streamLive = sHas ? Math.max(0, streamObj.avg - streamBots) : null;
+
+            document.getElementById("stripDate").textContent = streamObj.date;
+            document.getElementById("stripPeak").textContent = fmtNum(streamObj.peak);
+            document.getElementById("stripAvg").textContent = fmtNum(streamObj.avg);
+            document.getElementById("stripDuration").textContent = streamObj.duration;
+            document.getElementById("stripAnomaly").textContent = sHas ? `~${streamObj.botPct}% (${fmtCompact(streamBots)})` : "нет данных";
+
+            document.getElementById("sKpiAvg").textContent = fmtNum(ch.avg);
+            document.getElementById("sKpiHours").textContent = `${ch.hours.toFixed(1)} ч в эфире (30д)`;
+            document.getElementById("sKpiPeak").textContent = fmtNum(ch.peak);
+            document.getElementById("sKpiFollowers").textContent = `${ch.followers} фолловеров`;
+            document.getElementById("sKpiLive").textContent = sHas ? "~" + fmtNum(streamLive) : "—";
+            document.getElementById("sKpiLivePct").textContent = sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : "нужны данные чата";
+            document.getElementById("sKpiBots").textContent = sHas ? "~" + fmtNum(streamBots) : "—";
+            document.getElementById("sKpiBotPct").textContent = sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` ±${ch.pm} п.п. · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`);
+
+            const labels = streamObj.labels;
+            const totalSeries = streamObj.total;
+            const markerMap = new Map((streamObj.markers || []).map(m => [m.index, m.label]));
+
+            document.getElementById("chartTitle").textContent = `${streamObj.channel} — ${streamObj.title}`;
+            document.getElementById("chartBadge").textContent = streamObj.empty
+                ? "Нет данных"
+                : (streamObj.fromTracker ? "Реальный онлайн · замер раз в 30 мин" : "Добавлено вручную");
+
+            // Боты — одна оценка на весь стрим (по чату), поэтому линия просто пропорциональна онлайну
+            const botsSeries = sHas ? totalSeries.map(v => Math.round(v * streamObj.botPct / 100)) : [];
+            const liveSeries = sHas ? totalSeries.map((v, i) => Math.max(0, v - botsSeries[i])) : [];
+
+            const ctx = document.getElementById("streamChart").getContext("2d");
+            if (streamChartInstance) streamChartInstance.destroy();
+
+            streamChartInstance = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: "Общий онлайн",
+                            data: totalSeries,
+                            borderColor: "#9147ff",
+                            backgroundColor: "rgba(145, 71, 255, 0.12)",
+                            borderWidth: 2.5,
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: labels.map((_, i) => markerMap.has(i) ? 6 : 3),
+                            pointBackgroundColor: labels.map((_, i) => markerMap.has(i) ? "#f59e0b" : "#9147ff"),
+                            pointBorderColor: labels.map((_, i) => markerMap.has(i) ? "#0e0e10" : "#9147ff"),
+                            pointBorderWidth: 2
+                        },
+                        {
+                            label: "Оценка живых (среднее по стриму)",
+                            data: liveSeries,
+                            borderColor: "#00e676",
+                            borderWidth: 2.2,
+                            fill: false,
+                            tension: 0.35,
+                            pointRadius: 2.5,
+                            pointBackgroundColor: "#00e676"
+                        },
+                        {
+                            label: "Подозрительные (среднее по стриму)",
+                            data: botsSeries,
+                            borderColor: "#ff4b4b",
+                            borderWidth: 2.2,
+                            borderDash: [6, 5],
+                            fill: false,
+                            tension: 0.35,
+                            pointRadius: 2.5,
+                            pointBackgroundColor: "#ff4b4b"
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: "index", intersect: false },
+                    plugins: {
+                        legend: {
+                            labels: { color: "#efeff1", font: { family: "Inter", size: 12 } }
+                        },
+                        tooltip: {
+                            backgroundColor: "#18181b",
+                            borderColor: "#26262c",
+                            borderWidth: 1,
+                            titleColor: "#efeff1",
+                            bodyColor: "#adadb8",
+                            padding: 12,
+                            callbacks: {
+                                afterBody: (items) => {
+                                    const idx = items[0]?.dataIndex;
+                                    if (idx !== undefined && markerMap.has(idx)) {
+                                        return ["", "⚠ Метка: " + markerMap.get(idx)];
+                                    }
+                                    return [];
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: "#adadb8", font: { size: 11 } },
+                            grid: { color: "rgba(38, 38, 44, 0.6)" }
+                        },
+                        y: {
+                            ticks: {
+                                color: "#adadb8",
+                                font: { size: 11 },
+                                callback: v => fmtCompact(v)
+                            },
+                            grid: { color: "rgba(38, 38, 44, 0.6)" }
+                        }
+                    }
+                }
+            });
+
+            document.getElementById("anomalyMarkersBar").innerHTML = (streamObj.markers || []).map(m =>
+                `<span class="px-2.5 py-1 rounded-lg bg-twitch-orange/15 text-twitch-orange border border-twitch-orange/30 font-semibold">⚠ ${m.label}</span>`
+            ).join("");
+
+            // Чек-лист признаков аномалий
+            const ratio = streamObj.avg > 0 ? (streamObj.peak / streamObj.avg).toFixed(1) : "1.0";
+            const checks = [
+                {
+                    ok: sHas && streamObj.botPct < 16,
+                    title: "Соотношение Чат / Онлайн (оценка)",
+                    desc: !sHas ? "Нет данных чата: оценка появится, когда трекер посчитает людей в чате." : streamObj.botPct >= 18
+                        ? `Повышенная доля неактивного онлайна (~${streamObj.botPct}%), характерна для ивентов или встраиваний.`
+                        : `Активность чата в пределах нормы для крупного RU-канала (~${streamObj.botPct}%).`
+                },
+                {
+                    ok: parseFloat(ratio) < 2.5,
+                    title: `Разрыв Пик / AVG стрима (×${ratio})`,
+                    desc: parseFloat(ratio) >= 2.5
+                        ? `Пик (${fmtCompact(streamObj.peak)}) заметно выше среднего за эфир — возможен резкий всплеск/сброс.`
+                        : `Ровное удержание аудитории без экстремальных аномальных хвостов.`
+                },
+                {
+                    ok: ch.hours >= 40,
+                    title: `Стабильность канала (${ch.hours.toFixed(1)} ч / 30д)`,
+                    desc: ch.hours < 40
+                        ? `Мало часов за 30 дней — средний онлайн сильнее смещён пиковыми запусками.`
+                        : `Регулярный график стримов, выборка AVG статистически надёжна.`
+                },
+                {
+                    ok: sHas && streamObj.botPct < 20,
+                    title: "Риск внешнего трафика / эмбедов",
+                    desc: !sHas ? "Нет данных чата." : streamObj.botPct >= 20
+                        ? `Высокий приоритет проверки: возможны встраивания (embeds) или аномальные скачки.`
+                        : `Низкий/умеренный фон фоновых вкладок и парсеров.`
+                }
+            ];
+
+            document.getElementById("anomalyChecklist").innerHTML = checks.map(item => `
+                <div class="bg-twitch-bg border border-twitch-border rounded-xl p-3.5 flex items-start gap-3">
+                    <span class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold ${item.ok ? 'bg-twitch-green/15 text-twitch-green border border-twitch-green/30' : 'bg-twitch-red/15 text-twitch-red border border-twitch-red/30'}">
+                        ${item.ok ? '✓' : '!'}
+                    </span>
+                    <div>
+                        <p class="font-semibold text-white">${item.title}</p>
+                        <p class="text-xs text-twitch-muted mt-0.5 leading-relaxed">${item.desc}</p>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        // Модальное окно "+ Добавить стрим"
+        function openStreamModal() {
+            document.getElementById("mChannel").value = selectedChannelName || "BUSTER";
+            document.getElementById("streamModalError").classList.add("hidden");
+            const modal = document.getElementById("streamModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeStreamModal() {
+            const modal = document.getElementById("streamModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function saveCustomStream() {
+            const err = document.getElementById("streamModalError");
+            const channel = document.getElementById("mChannel").value.trim().toUpperCase();
+            const title = document.getElementById("mTitle").value.trim() || "Пользовательский стрим";
+            const date = document.getElementById("mDate").value.trim() || "Сегодня";
+            const duration = document.getElementById("mDuration").value.trim() || "5.0 ч";
+            const peak = Math.max(100, Number(document.getElementById("mPeak").value) || 10000);
+            const avg = Math.max(50, Number(document.getElementById("mAvg").value) || 5000);
+            const botPct = Math.max(0, Math.min(90, Number(document.getElementById("mBotPct").value) || 15));
+
+            if (!channel) {
+                err.textContent = "Укажите название канала.";
+                err.classList.remove("hidden");
+                return;
+            }
+
+            const curve = [0.45, 0.72, 1.05, 1.35, 1.0, 0.85, 0.7, 0.62, 0.55];
+            const total = curve.map((m, idx) => idx === 3 ? peak : Math.min(peak, Math.round(avg * m)));
+            const newStream = {
+                id: "custom-" + Date.now(),
+                channel,
+                title,
+                date,
+                duration,
+                peak,
+                avg,
+                botPct,
+                reconstructed: false,
+                labels: ["00:00", "00:45", "01:30", "02:15", "03:00", "03:45", "04:30", "05:15", "06:00"],
+                total,
+                markers: [{ index: 3, label: `Пик ${fmtCompact(peak)}` }]
+            };
+
+            const list = loadCustomStreams();
+            list.push(newStream);
+            saveCustomStreamsToStorage(list);
+
+            selectedChannelName = channel;
+            selectedEventId = newStream.id;
+            closeStreamModal();
+            populateSelect();
+            renderStreamView(channel, newStream.id);
+        }
+
+        function exportStreamsJson() {
+            const payload = JSON.stringify({
+                exportedAt: new Date().toISOString(),
+                trackerStreams: TRACKER_STREAMS.length,
+                customStreams: loadCustomStreams()
+            }, null, 2);
+            const blob = new Blob([payload], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "twitch-botcheck-streams.json";
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importStreamsFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || "{}"));
+                    const incoming = Array.isArray(parsed)
+                        ? parsed
+                        : (Array.isArray(parsed.customStreams) ? parsed.customStreams : []);
+                    if (!incoming.length) return;
+                    const merged = [...loadCustomStreams(), ...incoming];
+                    saveCustomStreamsToStorage(merged);
+                    const last = incoming[incoming.length - 1];
+                    if (last?.id) selectedEventId = last.id;
+                    if (last?.channel) selectedChannelName = String(last.channel).toUpperCase();
+                    populateSelect();
+                    renderStreamView(selectedChannelName, selectedEventId);
+                } catch (_) {}
+            };
+            reader.readAsText(file);
+            event.target.value = "";
+        }
+
+        // Модальное окно data.json
+        function openJsonModal() {
+            const modal = document.getElementById("jsonModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            document.getElementById("jsonError").classList.add("hidden");
+        }
+
+        function closeJsonModal() {
+            const modal = document.getElementById("jsonModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        let normTouched = false;
+        let LAST_RAW = null;
+
+        // data.json от update_data.py: { updated, first_run, listen_min, channels: { login: { name, peak, followers, streams: { id: { start, game, title, pts: [[t, зрители, люди_в_чате]] } } } } }
+        function parseTrackerJson(raw) {
+            const obj = JSON.parse(raw);
+            if (!obj || !obj.channels) throw new Error("это не data.json трекера (нет поля channels)");
+            LAST_RAW = raw;
+            const since = Date.now() / 1000 - 30 * 86400;
+            const base = {};
+            DEFAULT_CHANNELS.forEach(c => { base[c.name] = c; });
+            const usable = p => p[1] > 0 && !p[3];          // p[3] = 1 → чат «только сабы/эмоуты»
+            const confOf = n => n >= 12 ? ["высокая", 10] : (n >= 4 ? ["средняя", 15] : ["низкая", 25]);
+
+            // 1) считаем по каждому каналу за 30 дней
+            const tracked = [];
+            const streams = [];
+            let totalPts = 0, restrictedPts = 0;
+            Object.entries(obj.channels).forEach(([login, ch]) => {
+                let vAll = 0, nAll = 0, vs = 0, cs = 0, cnt = 0, hours = 0;
+                const games = {};
+                Object.entries(ch.streams || {}).forEach(([sid, st]) => {
+                    const pts = (st.pts || []).filter(p => p[0] >= since && p[1] > 0);
+                    if (!pts.length) return;
+                    const g = st.game || "—";
+                    games[g] = (games[g] || 0) + pts.length;
+                    pts.forEach(p => {
+                        vAll += p[1]; nAll++; totalPts++;
+                        if (usable(p)) { vs += p[1]; cs += p[2] || 0; cnt++; } else restrictedPts++;
+                    });
+                    const h = (pts[pts.length - 1][0] - pts[0][0]) / 3600 + 0.5;
+                    hours += h;
+                    const up = pts.filter(usable);
+                    const sv = up.reduce((a, p) => a + p[1], 0), sc = up.reduce((a, p) => a + (p[2] || 0), 0);
+                    const d = new Date(st.start);
+                    streams.push({
+                        id: "t-" + sid, channel: login.toUpperCase(), ratio: sv ? sc / sv : null, nUse: up.length,
+                        restricted: !up.length, game: g,
+                        title: st.game || "стрим", fromTracker: true, start: d.getTime(),
+                        date: d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+                        duration: h.toFixed(1) + " ч",
+                        peak: Math.max(...pts.map(p => p[1])), avg: Math.round(pts.reduce((a, p) => a + p[1], 0) / pts.length),
+                        labels: pts.map(p => new Date(p[0] * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })),
+                        total: pts.map(p => p[1]),
+                        markers: []
+                    });
+                });
+                if (!nAll) return;
+                const game = Object.entries(games).sort((a, b) => b[1] - a[1])[0][0];
+                tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt, nAll, game,
+                               ratio: vs ? cs / vs : null, restricted: cnt === 0,
+                               peakT: ch.peak || 0, followersN: ch.followers });
+            });
+
+            // 2) нормы: нижняя граница обычного (25-й процентиль доли пишущих) по категории (если ≥6 каналов) или по всем
+            const median = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor(x.length * 0.25)] : null; };
+            const solid = tracked.filter(t => t.cnt >= 3 && t.ratio !== null);
+            const overall = median(solid.map(t => t.ratio));
+            const byGame = {};
+            solid.forEach(t => { (byGame[t.game] = byGame[t.game] || []).push(t.ratio); });
+            const gameNorm = {};
+            Object.entries(byGame).forEach(([g, arr]) => { if (arr.length >= 6) gameNorm[g] = { v: median(arr), n: arr.length }; });
+
+            const input = document.getElementById("chatNormInput");
+            if (!normTouched && overall !== null) input.value = (overall * 100).toFixed(1);
+            const manual = normTouched && Number(input.value) > 0 ? Number(input.value) / 100 : null;
+            const normFor = g => manual !== null ? { v: manual, src: "ручная" } : (gameNorm[g] ? { v: gameNorm[g].v, src: g } : { v: overall, src: "все RU" });
+            const pctOf = (r, nv) => (nv > 0 && r !== null) ? Math.max(0, Math.min(90, Math.round((1 - r / nv) * 100))) : null;
+
+            // 3) сливаем с базой TwitchTracker; через 30 дней сбора база больше не нужна
+            const firstRun = obj.first_run ? new Date(obj.first_run) : new Date();
+            const days = Math.max(0, (Date.now() - firstRun.getTime()) / 86400000);
+            const map = {};
+            if (days < 30) DEFAULT_CHANNELS.forEach(c => { map[c.name] = { ...c, botPct: null, src: "tt" }; });
+            tracked.forEach(t => {
+                const b = base[t.name];
+                const useBase = b && days < 7;   // пока замеров мало, 30-дневный AVG TwitchTracker точнее
+                const nf = normFor(t.game);
+                const [conf, pm] = confOf(t.cnt);
+                map[t.name] = {
+                    name: t.name, avg: useBase ? b.avg : t.avg, hours: useBase ? b.hours : t.hours,
+                    peak: Math.max(t.peakT, b ? b.peak : 0),
+                    followers: typeof t.followersN === "number" ? fmtCompact(t.followersN) : (b ? b.followers : "—"),
+                    botPct: t.cnt >= 2 ? pctOf(t.ratio, nf.v) : null, src: "live",
+                    conf, pm, game: t.game, normSrc: nf.src, normV: nf.v, restricted: t.restricted
+                };
+            });
+            channels = Object.values(map).map(enrichChannel).sort((a, b) => b.avg - a.avg).map((c, i) => ({ ...c, rank: i + 1 }));
+
+            streams.forEach(st => {
+                const nf = normFor(st.game);
+                st.botPct = st.nUse >= 2 ? pctOf(st.ratio, nf.v) : null;
+                const pk = st.total.indexOf(st.peak); st.markers = [{ index: pk, label: "Пик " + fmtNum(st.peak) }];
+            });
+            TRACKER_STREAMS = streams.sort((a, b) => b.start - a.start);
+
+            renderMethod({ obj, tracked, solid, overall, gameNorm, manual, totalPts, restrictedPts });
+
+            const upd = obj.updated ? new Date(obj.updated).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+            document.getElementById("dataStatus").textContent = `LIVE · обновлено ${upd} · сбор ${Math.floor(days)} дн.`;
+            populateSelect();
+            renderOverview();
+            if (!document.getElementById("viewStream").classList.contains("hidden")) renderStreamView(selectedChannelName);
+        }
+
+        function renderMethod(m) {
+            const pct = v => v === null || v === undefined ? "—" : (v * 100).toFixed(1) + "%";
+            const tile = (label, val, sub) => `<div class="bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2.5"><div class="text-[10px] uppercase tracking-wider text-twitch-muted font-bold">${label}</div><div class="text-lg font-black text-white">${val}</div><div class="text-[10px] text-twitch-muted">${sub}</div></div>`;
+            const rated = channels.filter(hasPct).length;
+            document.getElementById("methodLive").innerHTML =
+                tile("Каналов записано", fmtNum(m.tracked.length), `из них с оценкой: ${rated}`) +
+                tile("Замеров всего", fmtNum(m.totalPts), `чат ограничен: ${fmtNum(m.restrictedPts)}`) +
+                tile("Норма (все RU)", pct(m.manual !== null ? m.manual : m.overall), m.manual !== null ? "задана вручную" : `25-й процентиль, ${m.solid.length} каналов`) +
+                tile("Чат-ботов отброшено", fmtNum((m.obj.bots_excluded || []).length), (m.obj.bots_excluded || []).slice(0, 3).join(", ") || "ещё не встречались");
+            const lm = document.getElementById("mListen"); if (lm && m.obj.listen_min) lm.textContent = m.obj.listen_min;
+            const chips = Object.entries(m.gameNorm).sort((a, b) => b[1].n - a[1].n).slice(0, 10)
+                .map(([g, x]) => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-twitch-bg border border-twitch-border text-twitch-text">${g}: <strong class="text-white">${pct(x.v)}</strong> <span class="text-twitch-muted">(${x.n} кан.)</span></span>`).join("");
+            document.getElementById("methodNorms").innerHTML = chips || `<span class="text-xs text-twitch-muted">Нормы по категориям появятся, когда в категории наберётся 6+ каналов с 3+ замерами. Пока используется общая норма.</span>`;
+        }
+
+        function applyManualJson() {
+            const errBox = document.getElementById("jsonError");
+            try {
+                parseTrackerJson(document.getElementById("jsonTextarea").value);
+                errBox.classList.add("hidden");
+                closeJsonModal();
+            } catch (e) {
+                errBox.textContent = "Ошибка JSON: " + e.message;
+                errBox.classList.remove("hidden");
+            }
+        }
+
+        function resetToDefaultData() {
+            channels = DEFAULT_CHANNELS.map(enrichChannel);
+            document.getElementById("dataStatus").textContent = "База: TwitchTracker 100";
+            populateSelect();
+            renderOverview();
+            closeJsonModal();
+        }
+
+        function fetchDataJson(manual = false) {
+            fetch("data.json?t=" + Date.now())
+                .then(res => {
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    return res.text();
+                })
+                .then(text => {
+                    document.getElementById("jsonTextarea").value = text;
+                    parseTrackerJson(text);
+                    if (manual) closeJsonModal();
+                })
+                .catch(() => {
+                    if (manual) {
+                        const errBox = document.getElementById("jsonError");
+                        errBox.textContent = "Файл data.json не найден рядом с index.html.";
+                        errBox.classList.remove("hidden");
+                    }
+                });
+        }
+
+        // Инициализация событий
+        document.getElementById("searchInput").addEventListener("input", renderOverview);
+        document.getElementById("chatNormInput").addEventListener("change", () => { if (LAST_RAW) parseTrackerJson(LAST_RAW); });
+        document.getElementById("streamSelect").addEventListener("change", (e) => renderStreamView(e.target.value));
+        document.getElementById("streamEventSelect").addEventListener("change", (e) => {
+            const st = getAllStreams().find(x => x.id === e.target.value);
+            if (st) renderStreamView(st.channel, st.id);
+        });
+
+        document.querySelectorAll(".filter-chip").forEach(btn => {
+            btn.addEventListener("click", () => {
+                activeFilter = btn.dataset.filter;
+                document.querySelectorAll(".filter-chip").forEach(b => {
+                    b.className = "filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border";
+                });
+                btn.className = "filter-chip px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-twitch-purple text-white";
+                renderOverview();
+            });
+        });
+
+        document.querySelectorAll("th[data-sort]").forEach(th => {
+            th.addEventListener("click", () => {
+                const key = th.dataset.sort;
+                if (sortKey === key) {
+                    sortDir *= -1;
+                } else {
+                    sortKey = key;
+                    sortDir = key === "rank" || key === "name" ? 1 : -1;
+                }
+                renderOverview();
+            });
+        });
+
+        // Старт
+        populateSelect();
+        renderOverview();
+        fetchDataJson(false);
+        setInterval(() => fetchDataJson(false), 300000);
+    </script>
+</body>
+</html>
