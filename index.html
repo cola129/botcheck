@@ -121,7 +121,7 @@
                     <div id="methodNorms" class="flex flex-wrap gap-2"></div>
                     <p><strong class="text-white">3. Как получается процент.</strong> Если у канала пишет 2% зрителей, а норма его категории 3%, его чат на ⅓ тише обычного → оценка ~33% подозрительных. Если пишет столько же или больше нормы — 0%.</p>
                     <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным.</p>
-                    <p><strong class="text-white">5. Точность.</strong> Чем больше замеров, тем уже погрешность: <span class="text-twitch-red font-semibold">низкая</span> (2–3 замера, ±25 п.п.), <span class="text-twitch-orange font-semibold">средняя</span> (4–11, ±15 п.п.), <span class="text-twitch-green font-semibold">высокая</span> (12+, ±10 п.п.). Пример: «25% ±15» значит, что реально может быть от 10% до 40%.</p>
+                    <p><strong class="text-white">5. Насколько можно верить.</strong> Под каждой оценкой написано, в каком диапазоне реально может быть доля подозрительных, и по скольким замерам это посчитано (один замер = один раз послушали чат во время стрима). Чем больше замеров, тем уже диапазон: <span class="text-twitch-red font-semibold">2–3 замера</span> — разброс ±25%, <span class="text-twitch-orange font-semibold">4–11</span> — ±15%, <span class="text-twitch-green font-semibold">12 и больше</span> — ±10%. Пример: «25%, реально 10–40%» — точная цифра где-то в этом промежутке.</p>
                     <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: ботов, которые сами пишут в чат. Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
                 </div>
             </details>
@@ -716,7 +716,7 @@
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${badgeClass}">
                                 ${hasPct(c) ? `~${fmtCompact(c.bots)} · ${c.botPct}%` : (c.restricted ? "чат ограничен" : "нет данных")}
                             </span>
-                            ${hasPct(c) ? `<div class="mt-1 text-[10px] text-twitch-muted whitespace-nowrap">±${c.pm} п.п. · <span class="${confCls}">точность ${c.conf}</span></div>` : (c.restricted ? `<div class="mt-1 text-[10px] text-twitch-muted">только сабы/эмоуты</div>` : "")}
+                            ${hasPct(c) ? `<div class="mt-1 text-[10px] text-twitch-muted whitespace-nowrap">реально ${Math.max(0, c.botPct - c.pm)}–${Math.min(100, c.botPct + c.pm)}% · <span class="${confCls}">${c.cnt} ${c.cnt % 10 === 1 && c.cnt % 100 !== 11 ? "замер" : (c.cnt % 10 >= 2 && c.cnt % 10 <= 4 && (c.cnt % 100 < 10 || c.cnt % 100 >= 20) ? "замера" : "замеров")}</span></div>` : (c.restricted ? `<div class="mt-1 text-[10px] text-twitch-muted">только сабы/эмоуты</div>` : "")}
                         </td>
                         <td class="py-3.5 px-4 font-bold ${hasPct(c) ? 'text-twitch-green' : 'text-twitch-muted'}">${hasPct(c) ? '~' + fmtNum(c.live) : '—'}</td>
                     </tr>
@@ -815,7 +815,7 @@
             document.getElementById("sKpiLive").textContent = sHas ? "~" + fmtNum(streamLive) : "—";
             document.getElementById("sKpiLivePct").textContent = sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : "нужны данные чата";
             document.getElementById("sKpiBots").textContent = sHas ? "~" + fmtNum(streamBots) : "—";
-            document.getElementById("sKpiBotPct").textContent = sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` ±${ch.pm} п.п. · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`);
+            document.getElementById("sKpiBotPct").textContent = sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` (реально ${Math.max(0, streamObj.botPct - ch.pm)}–${Math.min(100, streamObj.botPct + ch.pm)}%) · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`);
 
             const labels = streamObj.labels;
             const totalSeries = streamObj.total;
@@ -1163,7 +1163,7 @@
                     peak: Math.max(t.peakT, b ? b.peak : 0),
                     followers: typeof t.followersN === "number" ? fmtCompact(t.followersN) : (b ? b.followers : "—"),
                     botPct: t.cnt >= 2 ? pctOf(t.ratio, nf.v) : null, src: "live",
-                    conf, pm, game: t.game, normSrc: nf.src, normV: nf.v, restricted: t.restricted
+                    conf, pm, cnt: t.cnt, game: t.game, normSrc: nf.src, normV: nf.v, restricted: t.restricted
                 };
             });
             channels = Object.values(map).map(enrichChannel).sort((a, b) => b.avg - a.avg).map((c, i) => ({ ...c, rank: i + 1 }));
