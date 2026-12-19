@@ -119,9 +119,11 @@
                     <p><strong class="text-white">1. Что измеряется.</strong> Каждые 30 минут скрипт берёт онлайн всех RU-стримов от 500 зрителей из Twitch API и <span id="mListen">16</span> минут читает их чаты, считая <em>разных</em> людей, которые что-то написали.</p>
                     <p><strong class="text-white">2. Что такое «норма».</strong> Для каждого канала считается доля пишущих: люди в чате ÷ онлайн. Норма — это <strong class="text-white">нижняя граница обычного</strong> (25-й процентиль) этой доли среди каналов той же категории (Just Chatting, Dota 2, CS и т.д.), где набралось хотя бы 3 замера. То есть канал получает оценку выше 0%, только если его чат тише, чем у трёх из четырёх каналов его категории — просто «тихая аудитория» в пределах обычного разброса считается нормой. Если в категории меньше 6 таких каналов, берётся такая же граница по всем RU-каналам. Цифры живые и пересчитываются при каждом обновлении — смотри таблицу норм ниже.</p>
                     <div id="methodNorms" class="flex flex-wrap gap-2"></div>
+                    <p><strong class="text-white">2а. Поправка на размер канала.</strong> Чем больше зрителей, тем меньше доля пишущих: чат летит слишком быстро, и люди реже пишут. По собранным данным канал в 10 раз крупнее в среднем имеет долю пишущих примерно в <span id="mSize">2</span> раза ниже. Эта закономерность вычисляется заново при каждом обновлении, и каждый канал приводится к одному размеру (1000 зрителей) перед сравнением — иначе крупные стримеры выглядели бы «ботоводами» просто из-за размера.</p>
+                    <p><strong class="text-white">2б. Устойчивость к выбросам.</strong> Берётся медиана по замерам, а не среднее, поэтому один странный замер (рейд, хост, перерыв) не сдвигает оценку.</p>
                     <p><strong class="text-white">3. Как получается процент.</strong> Если у канала пишет 2% зрителей, а норма его категории 3%, его чат на ⅓ тише обычного → оценка ~33% подозрительных. Если пишет столько же или больше нормы — 0%.</p>
                     <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным.</p>
-                    <p><strong class="text-white">5. Насколько можно верить.</strong> Под каждой оценкой написано, в каком диапазоне реально может быть доля подозрительных, и по скольким замерам это посчитано (один замер = один раз послушали чат во время стрима). Чем больше замеров, тем уже диапазон: <span class="text-twitch-red font-semibold">2–3 замера</span> — разброс ±25%, <span class="text-twitch-orange font-semibold">4–11</span> — ±15%, <span class="text-twitch-green font-semibold">12 и больше</span> — ±10%. Пример: «25%, реально 10–40%» — точная цифра где-то в этом промежутке.</p>
+                    <p><strong class="text-white">5. Насколько можно верить.</strong> Процент показывается, только когда замеров достаточно и они стабильны (разброс не больше ±22%). Пока данных мало — стоит «мало данных». Диапазон для каждого стрима виден в «Разборе стрима» (клик по строке). Диапазон считается по самим данным: базовая погрешность метода ±8% плюс то, насколько сильно замеры канала прыгают от раза к разу. Чем больше замеров и чем они стабильнее, тем уже диапазон. Цвет числа замеров: <span class="text-twitch-green font-semibold">зелёный</span> — диапазон до ±12%, <span class="text-twitch-orange font-semibold">оранжевый</span> — до ±22%, <span class="text-twitch-red font-semibold">красный</span> — шире. Пример: «25%, реально 10–40%» — точная цифра где-то в этом промежутке.</p>
                     <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: ботов, которые сами пишут в чат. Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
                 </div>
             </details>
@@ -714,9 +716,8 @@
                         <td class="py-3.5 px-4 text-twitch-muted">${c.followers}</td>
                         <td class="py-3.5 px-4">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${badgeClass}">
-                                ${hasPct(c) ? `~${fmtCompact(c.bots)} · ${c.botPct}%` : (c.restricted ? "чат ограничен" : "нет данных")}
+                                ${hasPct(c) ? `~${fmtCompact(c.bots)} · ${c.botPct}%` : (c.restricted ? "чат ограничен" : (c.lowData ? "мало данных" : "нет данных"))}
                             </span>
-                            ${hasPct(c) ? `<div class="mt-1 text-[10px] text-twitch-muted whitespace-nowrap">реально ${Math.max(0, c.botPct - c.pm)}–${Math.min(100, c.botPct + c.pm)}% · <span class="${confCls}">${c.cnt} ${c.cnt % 10 === 1 && c.cnt % 100 !== 11 ? "замер" : (c.cnt % 10 >= 2 && c.cnt % 10 <= 4 && (c.cnt % 100 < 10 || c.cnt % 100 >= 20) ? "замера" : "замеров")}</span></div>` : (c.restricted ? `<div class="mt-1 text-[10px] text-twitch-muted">только сабы/эмоуты</div>` : "")}
                         </td>
                         <td class="py-3.5 px-4 font-bold ${hasPct(c) ? 'text-twitch-green' : 'text-twitch-muted'}">${hasPct(c) ? '~' + fmtNum(c.live) : '—'}</td>
                     </tr>
@@ -1091,31 +1092,46 @@
             const base = {};
             DEFAULT_CHANNELS.forEach(c => { base[c.name] = c; });
             const usable = p => p[1] > 0 && !p[3];          // p[3] = 1 → чат «только сабы/эмоуты»
-            const confOf = n => n >= 12 ? ["высокая", 10] : (n >= 4 ? ["средняя", 15] : ["низкая", 25]);
+            const median = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? (x.length % 2 ? x[(x.length - 1) / 2] : (x[x.length / 2 - 1] + x[x.length / 2]) / 2) : null; };
+            const quant = (a, f) => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor((x.length - 1) * f)] : null; };
 
-            // 1) считаем по каждому каналу за 30 дней
+            // 0) поправка на размер: у больших каналов доля пишущих ниже сама по себе.
+            //    Подбираем степень k в модели «доля ∝ зрители^k» по медианам корзин размера.
+            const allPts = [];
+            Object.values(obj.channels).forEach(ch => Object.values(ch.streams || {}).forEach(st =>
+                (st.pts || []).forEach(p => { if (p[0] >= since && usable(p)) allPts.push(p); })));
+            const buckets = {};
+            allPts.forEach(p => { const k = Math.floor(Math.log10(p[1]) * 4) / 4; (buckets[k] = buckets[k] || []).push(p[2] / p[1]); });
+            let sx = 0, sy = 0, sxx = 0, sxy = 0, sw = 0;
+            Object.entries(buckets).forEach(([k, arr]) => {
+                const m = median(arr); if (arr.length < 20 || !(m > 0)) return;
+                const x = (+k + 0.125) * Math.LN10, y = Math.log(m), w = arr.length;
+                sw += w; sx += w * x; sy += w * y; sxx += w * x * x; sxy += w * x * y;
+            });
+            let slope = sw && (sxx * sw - sx * sx) ? (sxy * sw - sx * sy) / (sxx * sw - sx * sx) : -0.3;
+            slope = Math.max(-0.6, Math.min(0, slope));
+            const adj = p => (p[2] / p[1]) / Math.pow(p[1] / 1000, slope);   // доля, приведённая к каналу на 1000 зрителей
+
+            // 1) по каждому каналу за 30 дней
             const tracked = [];
             const streams = [];
             let totalPts = 0, restrictedPts = 0;
             Object.entries(obj.channels).forEach(([login, ch]) => {
-                let vAll = 0, nAll = 0, vs = 0, cs = 0, cnt = 0, hours = 0;
+                let vAll = 0, nAll = 0, hours = 0;
+                const adjs = [];
                 const games = {};
                 Object.entries(ch.streams || {}).forEach(([sid, st]) => {
                     const pts = (st.pts || []).filter(p => p[0] >= since && p[1] > 0);
                     if (!pts.length) return;
                     const g = st.game || "—";
                     games[g] = (games[g] || 0) + pts.length;
-                    pts.forEach(p => {
-                        vAll += p[1]; nAll++; totalPts++;
-                        if (usable(p)) { vs += p[1]; cs += p[2] || 0; cnt++; } else restrictedPts++;
-                    });
+                    const up = [];
+                    pts.forEach(p => { vAll += p[1]; nAll++; totalPts++; if (usable(p)) { up.push(p); adjs.push(adj(p)); } else restrictedPts++; });
                     const h = (pts[pts.length - 1][0] - pts[0][0]) / 3600 + 0.5;
                     hours += h;
-                    const up = pts.filter(usable);
-                    const sv = up.reduce((a, p) => a + p[1], 0), sc = up.reduce((a, p) => a + (p[2] || 0), 0);
                     const d = new Date(st.start);
                     streams.push({
-                        id: "t-" + sid, channel: login.toUpperCase(), ratio: sv ? sc / sv : null, nUse: up.length,
+                        id: "t-" + sid, channel: login.toUpperCase(), adjs: up.map(adj), nUse: up.length,
                         restricted: !up.length, game: g,
                         title: st.game || "стрим", fromTracker: true, start: d.getTime(),
                         date: d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
@@ -1128,25 +1144,32 @@
                 });
                 if (!nAll) return;
                 const game = Object.entries(games).sort((a, b) => b[1] - a[1])[0][0];
-                tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt, nAll, game,
-                               ratio: vs ? cs / vs : null, restricted: cnt === 0,
+                tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt: adjs.length, nAll, game,
+                               adjs, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0,
                                peakT: ch.peak || 0, followersN: ch.followers });
             });
 
-            // 2) нормы: нижняя граница обычного (25-й процентиль доли пишущих) по категории (если ≥6 каналов) или по всем
-            const median = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor(x.length * 0.25)] : null; };
+            // 2) нормы: нижняя граница обычного (25-й процентиль приведённой доли) по категории (≥6 каналов) или по всем
             const solid = tracked.filter(t => t.cnt >= 3 && t.ratio !== null);
-            const overall = median(solid.map(t => t.ratio));
+            const overall = quant(solid.map(t => t.ratio), 0.25);
             const byGame = {};
             solid.forEach(t => { (byGame[t.game] = byGame[t.game] || []).push(t.ratio); });
             const gameNorm = {};
-            Object.entries(byGame).forEach(([g, arr]) => { if (arr.length >= 6) gameNorm[g] = { v: median(arr), n: arr.length }; });
+            Object.entries(byGame).forEach(([g, arr]) => { if (arr.length >= 6) gameNorm[g] = { v: quant(arr, 0.25), n: arr.length }; });
 
             const input = document.getElementById("chatNormInput");
             if (!normTouched && overall !== null) input.value = (overall * 100).toFixed(1);
             const manual = normTouched && Number(input.value) > 0 ? Number(input.value) / 100 : null;
             const normFor = g => manual !== null ? { v: manual, src: "ручная" } : (gameNorm[g] ? { v: gameNorm[g].v, src: g } : { v: overall, src: "все RU" });
             const pctOf = (r, nv) => (nv > 0 && r !== null) ? Math.max(0, Math.min(90, Math.round((1 - r / nv) * 100))) : null;
+            // погрешность: систематическая часть метода (±8) + разброс замеров самого канала
+            const spread = (arr, nv) => {
+                const pc = arr.map(r => Math.max(0, Math.min(90, (1 - r / nv) * 100)));
+                const n = pc.length, mu = pc.reduce((a, b) => a + b, 0) / n;
+                const sd = n > 1 ? Math.sqrt(pc.reduce((a, b) => a + (b - mu) ** 2, 0) / (n - 1)) : 40;
+                return Math.min(45, Math.round(Math.sqrt(64 + Math.pow(1.5 * sd / Math.sqrt(n), 2))));
+            };
+            const confOf = pm => pm <= 12 ? "высокая" : (pm <= 22 ? "средняя" : "низкая");
 
             // 3) сливаем с базой TwitchTracker; через 30 дней сбора база больше не нужна
             const firstRun = obj.first_run ? new Date(obj.first_run) : new Date();
@@ -1157,25 +1180,26 @@
                 const b = base[t.name];
                 const useBase = b && days < 7;   // пока замеров мало, 30-дневный AVG TwitchTracker точнее
                 const nf = normFor(t.game);
-                const [conf, pm] = confOf(t.cnt);
+                const ok = t.cnt >= 2 && nf.v > 0;
+                const pm = ok ? spread(t.adjs, nf.v) : null;
                 map[t.name] = {
                     name: t.name, avg: useBase ? b.avg : t.avg, hours: useBase ? b.hours : t.hours,
                     peak: Math.max(t.peakT, b ? b.peak : 0),
                     followers: typeof t.followersN === "number" ? fmtCompact(t.followersN) : (b ? b.followers : "—"),
-                    botPct: t.cnt >= 2 ? pctOf(t.ratio, nf.v) : null, src: "live",
-                    conf, pm, cnt: t.cnt, game: t.game, normSrc: nf.src, normV: nf.v, restricted: t.restricted
+                    botPct: ok && pm <= 22 ? pctOf(t.ratio, nf.v) : null, lowData: ok && pm > 22, src: "live",
+                    conf: pm !== null ? confOf(pm) : null, pm, cnt: t.cnt, game: t.game, normSrc: nf.src, normV: nf.v, restricted: t.restricted
                 };
             });
             channels = Object.values(map).map(enrichChannel).sort((a, b) => b.avg - a.avg).map((c, i) => ({ ...c, rank: i + 1 }));
 
             streams.forEach(st => {
                 const nf = normFor(st.game);
-                st.botPct = st.nUse >= 2 ? pctOf(st.ratio, nf.v) : null;
+                st.botPct = st.nUse >= 2 ? pctOf(median(st.adjs), nf.v) : null;
                 const pk = st.total.indexOf(st.peak); st.markers = [{ index: pk, label: "Пик " + fmtNum(st.peak) }];
             });
             TRACKER_STREAMS = streams.sort((a, b) => b.start - a.start);
 
-            renderMethod({ obj, tracked, solid, overall, gameNorm, manual, totalPts, restrictedPts });
+            renderMethod({ obj, tracked, solid, overall, gameNorm, manual, totalPts, restrictedPts, slope });
 
             const upd = obj.updated ? new Date(obj.updated).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
             document.getElementById("dataStatus").textContent = `LIVE · обновлено ${upd} · сбор ${Math.floor(days)} дн.`;
@@ -1191,8 +1215,9 @@
             document.getElementById("methodLive").innerHTML =
                 tile("Каналов записано", fmtNum(m.tracked.length), `из них с оценкой: ${rated}`) +
                 tile("Замеров всего", fmtNum(m.totalPts), `чат ограничен: ${fmtNum(m.restrictedPts)}`) +
-                tile("Норма (все RU)", pct(m.manual !== null ? m.manual : m.overall), m.manual !== null ? "задана вручную" : `25-й процентиль, ${m.solid.length} каналов`) +
+                tile("Норма (все RU)", pct(m.manual !== null ? m.manual : m.overall), m.manual !== null ? "задана вручную" : `для канала на 1000 зрит., ${m.solid.length} каналов`) +
                 tile("Чат-ботов отброшено", fmtNum((m.obj.bots_excluded || []).length), (m.obj.bots_excluded || []).slice(0, 3).join(", ") || "ещё не встречались");
+            const ms = document.getElementById("mSize"); if (ms) ms.textContent = Math.pow(10, -m.slope).toFixed(1);
             const lm = document.getElementById("mListen"); if (lm && m.obj.listen_min) lm.textContent = m.obj.listen_min;
             const chips = Object.entries(m.gameNorm).sort((a, b) => b[1].n - a[1].n).slice(0, 10)
                 .map(([g, x]) => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-twitch-bg border border-twitch-border text-twitch-text">${g}: <strong class="text-white">${pct(x.v)}</strong> <span class="text-twitch-muted">(${x.n} кан.)</span></span>`).join("");
