@@ -143,7 +143,7 @@ def refresh_vods(h, data, live_logins, limit=150):
 LOG_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] #\S+ ([A-Za-z0-9_]+): ")
 
 
-def history_chat(data, budget_s=150, per_run=8):
+def history_chat(data, budget_s=240, per_run=16):
     """
     Для каналов, чей чат архивирует logs.ivr.fi: по каждому прошлому стриму (из VOD за 14 дней)
     считает уникальных пишущих за стрим и медиану уникальных пишущих в окнах по LISTEN_MIN минут
@@ -157,7 +157,16 @@ def history_chat(data, budget_s=150, per_run=8):
     now = datetime.now(timezone.utc)
     cut14 = (now - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
     done = 0
-    for login, v in sorted(data.get("vods", {}).items(), key=lambda kv: -len(kv[1].get("list", []))):
+    try:
+        top = [n.lower() for n in re.findall(r'\{ rank: \d+, name: "([^"]+)"', open("index.html", encoding="utf-8").read())]
+    except Exception:
+        top = []
+    rank = {n: i for i, n in enumerate(top)}
+    def prio(kv):
+        login = kv[0]
+        known = logs_ok.get(login, {}).get("ok")
+        return (0 if known else 1, rank.get(login, 10_000), -len(kv[1].get("list", [])))
+    for login, v in sorted(data.get("vods", {}).items(), key=prio):
         if time.time() > t_end or done >= per_run:
             break
         st = logs_ok.get(login)
