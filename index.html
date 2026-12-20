@@ -280,7 +280,10 @@
                         <tbody id="tableBody" class="divide-y divide-twitch-border/70 text-sm"></tbody>
                     </table>
                 </div>
-                <button id="moreRows" class="hidden w-full py-3 text-sm font-semibold text-twitch-purple hover:text-white border-t border-twitch-border cursor-pointer"></button>
+                <div id="moreWrap" class="hidden flex flex-col sm:flex-row border-t border-twitch-border">
+                    <button id="moreRows" class="flex-1 py-3 text-sm font-semibold text-twitch-purple hover:text-white cursor-pointer"></button>
+                    <button id="allRows" class="flex-1 py-3 text-sm font-semibold text-white bg-twitch-purple/20 hover:bg-twitch-purple cursor-pointer"></button>
+                </div>
             </div>
 
             <!-- Топ недели -->
@@ -572,7 +575,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221002649";
+        const BUILD = "20261221002747";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1024,7 +1027,10 @@
             }
 
             const moreBtn = document.getElementById("moreRows");
-            if (moreBtn) { const left = sorted.length - tableLimit; moreBtn.classList.toggle("hidden", left <= 0); moreBtn.textContent = `Показать ещё ${Math.min(100, left)} из ${left}`; }
+            if (moreBtn) { const left = sorted.length - tableLimit;
+                document.getElementById("moreWrap").classList.toggle("hidden", left <= 0);
+                moreBtn.textContent = `Показать ещё ${Math.min(100, left)}`;
+                document.getElementById("allRows").textContent = `Показать все ${sorted.length} каналов`; }
             tbody.innerHTML = sorted.slice(0, tableLimit).map(c => {
                 let badgeClass = "bg-twitch-green/15 text-twitch-green border-twitch-green/30";
                 const confCls = "text-twitch-muted";
@@ -1757,6 +1763,7 @@
         // Инициализация событий
         document.getElementById("searchInput").addEventListener("input", () => { tableLimit = 100; renderOverview(); });
         document.getElementById("moreRows").addEventListener("click", () => { tableLimit += 100; renderOverview(); });
+        document.getElementById("allRows").addEventListener("click", () => { tableLimit = 100000; renderOverview(); });
         document.getElementById("catSelect").addEventListener("change", e => { activeCat = e.target.value; tableLimit = 100; renderOverview(); });
         const hs = document.getElementById("hdrSearch");
         const hsGo = () => { const v = hs.value.trim().toUpperCase(); if (!v) return;
