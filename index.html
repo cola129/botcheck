@@ -646,9 +646,9 @@
             box.style.display = "";
             histChartInstance = new Chart(document.getElementById("histChart").getContext("2d"), {
                 type: "bar",
-                data: { labels: pts.map(d => d[0]), datasets: [{ data: pts.map(d => d[1]), borderRadius: 4, maxBarThickness: 36,
+                data: { labels: pts.map(d => d[0]), datasets: [{ data: pts.map(d => Math.max(d[1], 2)), borderRadius: 4, maxBarThickness: 36,
                     backgroundColor: pts.map(d => d[1] >= 35 ? "rgba(235,4,0,.75)" : d[1] >= 15 ? "rgba(255,140,0,.75)" : "rgba(0,200,120,.7)") }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.raw + "% подозрительных" } } },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => (pts[c.dataIndex][1] === 0 ? "✓ чисто" : pts[c.dataIndex][1] + "% подозрительных") } } },
                     scales: { y: { min: 0, max: 90, ticks: { color: "#adadb8", callback: v => v + "%" }, grid: { color: "rgba(255,255,255,.06)" } }, x: { ticks: { color: "#adadb8" }, grid: { display: false } } } }
             });
         }
