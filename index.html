@@ -128,30 +128,6 @@
                 <div id="liveList" class="flex gap-2 overflow-x-auto pb-1"></div>
             </div>
 
-            <!-- Топ недели -->
-            <div id="weekBox" class="bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
-                <div class="flex items-center justify-between gap-3 mb-3">
-                    <h2 class="text-sm font-bold text-white">📅 Неделя: кто выделяется</h2>
-                    <span class="text-[10px] text-twitch-muted">среднее по дням за 7 дней · минимум 2 дня с данными</span>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div><p class="text-xs font-bold text-twitch-red mb-2">Самые подозрительные</p><div id="weekBad" class="space-y-1.5"></div></div>
-                    <div><p class="text-xs font-bold text-twitch-green mb-2">Самые живые чаты</p><div id="weekGood" class="space-y-1.5"></div></div>
-                </div>
-            </div>
-
-            <!-- Растут и рейды -->
-            <div id="growRaidWrap" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div id="growBox" class="min-w-0 bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
-                    <div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-sm font-bold text-white">🚀 Растут за неделю</h2><span class="text-[10px] text-twitch-muted">онлайн за 7 дней против прошлых 3 недель</span></div>
-                    <div id="growList" class="space-y-1.5"></div>
-                </div>
-                <div id="raidBox" class="min-w-0 bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
-                    <div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-sm font-bold text-white">🔀 Рейды за 7 дней</h2><span class="text-[10px] text-twitch-muted">самые большие, по чату</span></div>
-                    <div id="raidList" class="space-y-1.5"></div>
-                </div>
-            </div>
-
             <!-- Подозрительные сейчас -->
             <div id="suspectBox" class="bg-twitch-surface border border-twitch-red/30 rounded-2xl px-4 py-4">
                 <div class="flex items-center justify-between gap-3 mb-3">
@@ -187,7 +163,7 @@
                         <p>Живость — не процент ботов. Тихий чат бывает и у честных каналов: фоновые стримы, музыка, подкасты, трансляции на телевизоре. Но если живость низкая <em>стабильно</em>, от стрима к стриму, — это повод присмотреться. Прочерк «—» значит, что замеров чата пока нет.</p>
                     </div>
                     <p><strong class="text-white">3. Как получается процент.</strong> Если у канала пишет 2% зрителей, а норма его категории 3%, его чат на ⅓ тише обычного → оценка ~33% подозрительных. Если пишет столько же или больше нормы — 0%.</p>
-                    <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. <strong class="text-white">Боты, которые пишут как зрители</strong>, тоже не считаются: аккаунты, которые одновременно сидят во многих чатах, пишут по таймеру, рассылают один и тот же текст по разным каналам, ходят «фермой», только что созданы или с пустым профилем. Аккаунт отбрасывается, только если у него сразу несколько признаков и среди них есть подозрительное поведение, — чтобы не задеть живых новичков. Ещё каждые 2 минуты проверяется онлайн: резкий рост зрителей без рейда (рейды видны в чате) отмечается в разборе стрима — так обычно подключают ботов-зрителей. Сабов, VIP и модеров не трогаем никогда. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным.</p>
+                    <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. <strong class="text-white">Боты, которые пишут как зрители</strong>, тоже не считаются: аккаунты, которые одновременно сидят во многих чатах, пишут по таймеру, рассылают один и тот же текст по разным каналам, ходят «фермой», только что созданы или с пустым профилем. Аккаунт отбрасывается, только если у него сразу несколько признаков и среди них есть подозрительное поведение, — чтобы не задеть живых новичков. Ещё каждые 2 минуты проверяется онлайн: резкий рост зрителей без рейда (рейды видны в чате) отмечается в разборе стрима — так обычно подключают ботов-зрителей. Сабов, VIP и модеров не трогаем никогда. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным. Если Twitch оборвал подключение к чату и замер получился неполным, он тоже выбрасывается (сайт сам переподключается).</p>
                     <p><strong class="text-white">5. Когда показываем процент.</strong> Только когда замеров 4 или больше и они стабильны от раза к разу. Пока данных мало — стоит «мало данных».</p>
                     <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: «умных» ботов со старых аккаунтов, которые пишут осмысленно и только в одном чате. Турниры и ивенты (по названию стрима) не оцениваются вовсе. Отдельно отмечаем 📈 резкий скачок онлайна без рейда и 👥 резкий рост фолловеров за сутки — это не входит в процент, но выводит канал в «Подозрительные сейчас». Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
                 </div>
@@ -263,6 +239,9 @@
                     <button data-filter="top15k" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border">
                         Топы 15K+ AVG
                     </button>
+                    <button data-filter="k1" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border">
+                        1K+ AVG
+                    </button>
                     <button data-filter="mid" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer bg-twitch-bg text-twitch-muted hover:text-white border border-twitch-border">
                         5K–15K AVG
                     </button>
@@ -303,6 +282,32 @@
                 </div>
                 <button id="moreRows" class="hidden w-full py-3 text-sm font-semibold text-twitch-purple hover:text-white border-t border-twitch-border cursor-pointer"></button>
             </div>
+
+            <!-- Топ недели -->
+            <div id="weekBox" class="bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <h2 class="text-sm font-bold text-white">📅 Неделя: кто выделяется</h2>
+                    <span class="text-[10px] text-twitch-muted">среднее по дням за 7 дней · минимум 2 дня с данными</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div><p class="text-xs font-bold text-twitch-red mb-2">Самые подозрительные</p><div id="weekBad" class="space-y-1.5"></div></div>
+                    <div><p class="text-xs font-bold text-twitch-green mb-2">Самые живые чаты</p><div id="weekGood" class="space-y-1.5"></div></div>
+                </div>
+            </div>
+
+
+            <!-- Растут и рейды -->
+            <div id="growRaidWrap" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div id="growBox" class="min-w-0 bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
+                    <div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-sm font-bold text-white">🚀 Растут за неделю</h2><span class="text-[10px] text-twitch-muted">онлайн за 7 дней против прошлых 3 недель</span></div>
+                    <div id="growList" class="space-y-1.5"></div>
+                </div>
+                <div id="raidBox" class="min-w-0 bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
+                    <div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-sm font-bold text-white">🔀 Рейды за 7 дней</h2><span class="text-[10px] text-twitch-muted">самые большие, по чату</span></div>
+                    <div id="raidList" class="space-y-1.5"></div>
+                </div>
+            </div>
+
         </section>
 
         <!-- ==================== ВКЛАДКА 2: РАЗБОР СТРИМА ==================== -->
@@ -567,7 +572,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221002001";
+        const BUILD = "20261221002448";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -845,6 +850,7 @@
                 if (activeFilter === "risk16" && !(hasPct(c) && c.botPct >= 16)) return false;
                 if (activeFilter === "rated" && !hasPct(c)) return false;
                 if (activeFilter === "fav" && !FAV.has(c.name)) return false;
+                if (activeFilter === "k1" && c.avg < 1000) return false;
                 if (activeCat && c.game !== activeCat) return false;
                 return true;
             });
@@ -864,7 +870,7 @@
                 return `<button onclick="openChannelStream('${x.name}')" class="shrink-0 text-left bg-twitch-bg border border-twitch-border hover:border-twitch-green/50 rounded-xl px-3 py-2 transition cursor-pointer" style="min-width:170px">
                     <div class="font-bold text-white text-sm truncate" style="max-width:190px">${x.name}</div>
                     <div class="text-[11px] text-twitch-muted truncate" style="max-width:190px">${x.game}</div>
-                    <div class="text-xs text-white mt-1"><span class="font-bold">${fmtNum(x.viewers)}</span> <span class="text-twitch-muted">зрит.</span> · <span class="font-bold">${x.restricted ? "—" : fmtNum(x.chat)}</span> <span class="text-twitch-muted">${x.restricted ? "сабмод" : "в чате"}</span></div>
+                    <div class="text-xs text-white mt-1"><span class="font-bold">${fmtNum(x.viewers)}</span> <span class="text-twitch-muted">зрит.</span> · <span class="font-bold">${x.restricted || x.broken ? "—" : fmtNum(x.chat)}</span> <span class="text-twitch-muted">${x.restricted ? "сабмод" : x.broken ? "замер сорвался" : "в чате"}</span></div>
                     ${tag}
                 </button>`;
             }).join("");
@@ -1007,6 +1013,8 @@
             const ratedBtn = document.querySelector('[data-filter="rated"]');
             if (ratedBtn) ratedBtn.textContent = `С оценкой ботов (${channels.filter(hasPct).length})`;
             const favBtnF = document.querySelector('[data-filter="fav"]');
+            const k1Btn = document.querySelector('[data-filter="k1"]');
+            if (k1Btn) k1Btn.textContent = `1K+ AVG (${channels.filter(c => c.avg >= 1000).length})`;
             if (favBtnF) favBtnF.textContent = `★ Избранные (${channels.filter(c => FAV.has(c.name)).length})`;
 
             const tbody = document.getElementById("tableBody");
@@ -1552,7 +1560,7 @@
                     pts.forEach(p => { vAll += p[1]; nAll++; totalPts++;
                         const hr = new Date(p[0] * 1000).getHours(); (hourly[hr] = hourly[hr] || [0, 0]); hourly[hr][0] += p[1]; hourly[hr][1]++;
                         if (p[0] >= wkAgo) recentV.push(p[1]); else if (p[0] >= monAgo) olderV.push(p[1]);
-                        if (!usable(p)) { restrictedPts++; return; }
+                        if (!usable(p)) { if (p[3] === 1) restrictedPts++; return; }
                         if (tour) { tourPts++; return; }
                         up.push(p); adjs.push(adj(p));
                         const dk = new Date(p[0] * 1000).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
@@ -1563,7 +1571,7 @@
                     const d = new Date(st.start);
                     streams.push({
                         id: "t-" + sid, channel: login.toUpperCase(), adjs: up.map(adj), nUse: up.length,
-                        restricted: !up.length && !tour, tour, game: g,
+                        restricted: !up.length && !tour && pts.some(p => p[3] === 1), tour, game: g,
                         title: st.game || "стрим", fromTracker: true, start: d.getTime(),
                         date: d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
                         duration: h.toFixed(1) + " ч",
@@ -1661,7 +1669,7 @@
             if (lastT && nowS - lastT < 3600) {
                 Object.entries(obj.channels).forEach(([login, ch]) => Object.values(ch.streams || {}).forEach(st => {
                     const p = (st.pts || []).find(q => q[0] === lastT);
-                    if (p) NOW_LIVE.push({ name: login.toUpperCase(), viewers: p[1], chat: chatOf(p), restricted: !!p[3], game: st.game || "" });
+                    if (p) NOW_LIVE.push({ name: login.toUpperCase(), viewers: p[1], chat: chatOf(p), restricted: p[3] === 1, broken: p[3] === 2, game: st.game || "" });
                 }));
                 NOW_LIVE.sort((a, b) => b.viewers - a.viewers);
             }

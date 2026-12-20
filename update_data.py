@@ -295,7 +295,55 @@ def count_chatters(logins, minutes, sampler=None, every=120):
             if tags.get("reply-parent-msg-id"):
                 u["reply"] += 1
 
+    # если Twitch оборвал подключение — переподключаемся и заходим в те же чаты заново,
+    # а время, пока чат не слушался, учитываем: замер с большой «дырой» потом не используется
+    slices = [logins[i::nconn] for i in range(nconn)]
+    sl_of = dict(zip(socks, slices))
+    since, listened = {}, {l: 0.0 for l in logins}
+    pending = []                     # [сокет, каналы для JOIN, время следующего JOIN]
+    reconn = [0]
+    counting = [False]
+
+    def mark_start(sl, t):
+        for l in sl: since[l] = t
+    def mark_stop(sl, t):
+        for l in sl:
+            if l in since: listened[l] += t - since.pop(l)
+
+    def revive(dead):
+        sl = sl_of.pop(dead, [])
+        if dead in socks: socks.remove(dead)
+        bufs.pop(dead, None)
+        try: dead.close()
+        except OSError: pass
+        mark_stop(sl, time.time())
+        pending[:] = [p for p in pending if p[0] is not dead]
+        if reconn[0] >= 12 or not sl:
+            return
+        reconn[0] += 1
+        try:
+            c = connect(); socks.append(c); bufs[c] = ""; sl_of[c] = sl
+            pending.append([c, list(sl), time.time() + 1])
+        except OSError as e:
+            print("переподключение не удалось:", e)
+
+    def do_joins():
+        now = time.time()
+        for p in list(pending):
+            c, rest, nxt = p
+            if now < nxt: continue
+            try:
+                c.sendall(f"JOIN #{rest.pop(0)}\r\n".encode())
+            except OSError:
+                revive(c); continue
+            p[2] = now + 0.55
+            if not rest:
+                pending.remove(p)
+                if counting[0]: mark_start(sl_of.get(c, []), time.time())
+
     def pump(timeout):
+        if not socks:
+            time.sleep(timeout); return True
         r, _, _ = select.select(socks, [], [], timeout)
         for c in r:
             try:
@@ -303,7 +351,8 @@ def count_chatters(logins, minutes, sampler=None, every=120):
             except OSError:
                 data = b""
             if not data:
-                return False
+                revive(c)
+                continue
             bufs[c] += data.decode("utf-8", "ignore")
             *lines, bufs[c] = bufs[c].split("\r\n")
             cur[0] = c
@@ -312,18 +361,20 @@ def count_chatters(logins, minutes, sampler=None, every=120):
         return True
 
     # входим в чаты: каждое подключение — свой кусок каналов, ~20 входов за 10 секунд на подключение
-    slices = [logins[i::nconn] for i in range(nconn)]
-    for k in range(max(len(x) for x in slices)):
-        for c, sl in zip(socks, slices):
-            if k < len(sl):
-                c.sendall(f"JOIN #{sl[k]}\r\n".encode())
-        t_end = time.time() + 0.55
-        while time.time() < t_end:
-            pump(max(0.01, t_end - time.time()))
+    for c, sl in zip(socks, slices):
+        pending.append([c, list(sl), time.time()])
+    t_join_end = time.time() + 0.6 * max(len(x) for x in slices) + 30
+    while pending and time.time() < t_join_end:
+        do_joins(); pump(0.05)
     for l in users:                       # считаем только после того, как зашли во все чаты
         users[l].clear()
         bots_seen[l].clear()
         raids[l].clear()
+    counting[0] = True
+    t_start = time.time()
+    for c in socks:
+        if not any(p[0] is c for p in pending):
+            mark_start(sl_of.get(c, []), t_start)
     print(f"чаты: {len(logins)} каналов через {nconn} подключений")
 
     def take_sample():
@@ -339,16 +390,21 @@ def count_chatters(logins, minutes, sampler=None, every=120):
     end = time.time() + minutes * 60
     take_sample(); next_s = time.time() + every
     while time.time() < end:
-        if not pump(5):
-            break
+        do_joins()
+        pump(0.2 if pending else min(5, max(0.05, end - time.time())))
         if time.time() >= next_s:
             take_sample(); next_s = time.time() + every
+    t_end = time.time()
     take_sample()
+    mark_stop(list(since), t_end)
     for c in socks:
         try: c.close()
         except OSError: pass
+    planned = max(1.0, t_end - t_start)
+    bad = {l for l in logins if listened[l] < 0.75 * planned}
+    print(f"переподключений: {reconn[0]} | каналов с неполным замером (не используем): {len(bad)}")
     return ({l: len(u) for l, u in users.items()}, restricted,
-            {l: sorted(b) for l, b in bots_seen.items() if b}, users, samples, raids)
+            {l: sorted(b) for l, b in bots_seen.items() if b}, users, samples, raids, bad)
 
 
 def viewer_jumps(samples, raids):
@@ -537,8 +593,37 @@ def tg_alerts(data, jumps):
         print("telegram: отправлено", min(len(msgs), 15))
 
 
+def drop_broken_runs(data):
+    """
+    Если весь запуск сорвался (Twitch оборвал чаты и почти все каналы получили почти пустой чат),
+    помечаем такие замеры флагом 2 — в оценке они не участвуют. Запуск узнаём по общему времени замера.
+    """
+    by_t = {}
+    for c in data.get("channels", {}).values():
+        for st in c.get("streams", {}).values():
+            for p in st.get("pts", []):
+                if p[1] > 0:
+                    by_t.setdefault(p[0], []).append(p)
+    med = lambda xs: sorted(xs)[len(xs) // 2] if xs else 0
+    runs = {t: med([p[2] / p[1] for p in ps]) for t, ps in by_t.items() if len(ps) >= 30}
+    if len(runs) < 5:
+        return 0
+    typical = med(list(runs.values()))
+    n = 0
+    for t, r in runs.items():
+        if r < 0.35 * typical:
+            for p in by_t[t]:
+                while len(p) < 4: p.append(0)
+                if p[3] == 0:
+                    p[3] = 2; n += 1
+    if n:
+        print("сорванных замеров помечено:", n)
+    return n
+
+
 def main():
     data = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
+    drop_broken_runs(data)
     data.setdefault("channels", {})
     h = {"Client-Id": CID, "Authorization": f"Bearer {token()}"}
 
@@ -548,7 +633,7 @@ def main():
         return
     t0 = int(time.time())
     sampler = lambda: {x["user_login"]: x["viewer_count"] for x in ru_streams(h)}
-    chat, restricted, bots, per_chan, samples, raids = count_chatters([s["user_login"] for s in streams], LISTEN_MIN, sampler)
+    chat, restricted, bots, per_chan, samples, raids, bad_listen = count_chatters([s["user_login"] for s in streams], LISTEN_MIN, sampler)
     jumps = viewer_jumps(samples, raids)
     print("скачков онлайна без рейда:", sum(len(v) for v in jumps.values()), "| рейдов замечено:", sum(len(v) for v in raids.values()))
     JUMPS_FOR_TG.update(jumps)
@@ -580,7 +665,9 @@ def main():
         st["game"] = s["game_name"]
         st["title"] = s["title"][:120]
         sr = sus.get(login, {})
-        st["pts"].append([t0, viewers, chat.get(login, 0), 1 if restricted.get(login) else 0, sr.get("n", 0)])
+        # p[3]: 1 — чат «только сабы/эмоуты», 2 — замер сорвался (обрыв подключения), такие не участвуют в оценке
+        flag = 2 if login in bad_listen else (1 if restricted.get(login) else 0)
+        st["pts"].append([t0, viewers, chat.get(login, 0), flag, sr.get("n", 0)])
         if sr and chat.get(login):
             agg = st.setdefault("sus", {"chat": 0, "n": 0})
             agg["chat"] += chat.get(login, 0)
@@ -626,6 +713,7 @@ def main():
     data["v"] = 3
     data.setdefault("v3_since", now.isoformat())
     data.setdefault("v2_since", now.isoformat())
+    drop_broken_runs(data)
     try:
         tg_alerts(data, JUMPS_FOR_TG)
     except Exception as e:
