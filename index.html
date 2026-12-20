@@ -41,6 +41,10 @@
         <!-- Шапка -->
         <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="flex items-center gap-3.5">
+                <!-- Стрелка назад: видна только на странице канала -->
+                <button id="hdrBack" onclick="goHome()" class="hidden w-12 h-12 rounded-2xl bg-twitch-surface border border-twitch-border text-white flex items-center justify-center shrink-0 hover:bg-twitch-surfaceHover cursor-pointer" aria-label="Назад ко всем каналам" title="Назад ко всем каналам">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
                 <!-- Фиолетовая квадратная иконка-график -->
                 <div class="w-12 h-12 rounded-2xl bg-twitch-purple flex items-center justify-center neon-purple shrink-0">
                     <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -266,7 +270,6 @@
 
         <!-- ==================== ВКЛАДКА 2: РАЗБОР СТРИМА ==================== -->
         <section id="viewStream" class="hidden space-y-6">
-            <button onclick="goHome()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-twitch-surface border border-twitch-border text-twitch-muted hover:text-white cursor-pointer" aria-label="Назад ко всем каналам">← Все каналы</button>
 
             <!-- Панель выбора канала и быстрых кейсов -->
             <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-4 sm:p-5 space-y-4">
@@ -709,6 +712,7 @@
             }
             document.getElementById("viewOverview").classList.toggle("hidden", !isOverview);
             document.getElementById("viewStream").classList.toggle("hidden", isOverview);
+            document.getElementById("hdrBack").classList.toggle("hidden", isOverview);
 
             const btnO = document.getElementById("tabBtnOverview");
             const btnS = document.getElementById("tabBtnStream");
