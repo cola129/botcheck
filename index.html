@@ -576,7 +576,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221004635";
+        const BUILD = "20261221005020";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1201,16 +1201,20 @@
             const nPts = (streamObj.total || []).length;
             const chHas = hasPct(ch);
             const waitTxt = streamObj.restricted ? "чат ограничен" : !nPts ? "первый замер — в ближайшие 30 мин" : `мало замеров (${nPts} из 4)`;
-            document.getElementById("stripAnomaly").textContent = sHas ? `~${streamObj.botPct}% (${fmtCompact(streamBots)})` : (chHas ? `${waitTxt} · по каналу ~${ch.botPct}%` : waitTxt);
+            // «чисто» не значит ровно ноль: по чату ботов не видно, но небольшая часть могла спрятаться за активным чатом
+            const cleanHi = Math.min(10, Math.max(5, Math.round((ch && ch.pm) || 8)));
+            const isClean = sHas && streamObj.botPct === 0;
+            const cleanBots = Math.round(streamObj.avg * cleanHi / 100);
+            document.getElementById("stripAnomaly").textContent = isClean ? `✓ чисто · максимум ~${cleanHi}% (до ${fmtCompact(cleanBots)})` : sHas ? `~${streamObj.botPct}% (${fmtCompact(streamBots)})` : (chHas ? `${waitTxt} · по каналу ~${ch.botPct}%` : waitTxt);
 
             document.getElementById("sKpiAvg").textContent = fmtNum(ch.avg);
             document.getElementById("sKpiHours").textContent = `${ch.hours.toFixed(1)} ч в эфире (${(document.getElementById("periodSelect") || {}).value === "30d" ? "30д" : "период"})` + (ch.streams30 ? ` · ${ch.streams30} стрим.` : "");
             document.getElementById("sKpiPeak").textContent = fmtNum(ch.peak);
             document.getElementById("sKpiFollowers").textContent = `${ch.followers} фолловеров`;
-            document.getElementById("sKpiLive").textContent = sHas ? "~" + fmtNum(streamLive) : (chHas ? "~" + fmtNum(Math.round(streamObj.avg * (1 - ch.botPct / 100))) : "—");
-            document.getElementById("sKpiLivePct").textContent = sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : (chHas ? `по прошлым стримам канала: ~${100 - ch.botPct}% живых` : (nPts ? `замеров чата пока ${nPts} из 4 — обновление каждые 30 мин` : "первый замер чата появится в ближайшие 30 минут"));
-            document.getElementById("sKpiBots").textContent = sHas ? "~" + fmtNum(streamBots) : "—";
-            document.getElementById("sKpiBotPct").textContent = (sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`))
+            document.getElementById("sKpiLive").textContent = isClean ? `${fmtCompact(streamObj.avg - cleanBots)}–${fmtCompact(streamObj.avg)}` : sHas ? "~" + fmtNum(streamLive) : (chHas ? "~" + fmtNum(Math.round(streamObj.avg * (1 - ch.botPct / 100))) : "—");
+            document.getElementById("sKpiLivePct").textContent = isClean ? `${100 - cleanHi}–100% от AVG стрима` : sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : (chHas ? `по прошлым стримам канала: ~${100 - ch.botPct}% живых` : (nPts ? `замеров чата пока ${nPts} из 4 — обновление каждые 30 мин` : "первый замер чата появится в ближайшие 30 минут"));
+            document.getElementById("sKpiBots").textContent = isClean ? `0–${fmtCompact(cleanBots)}` : sHas ? "~" + fmtNum(streamBots) : "—";
+            document.getElementById("sKpiBotPct").textContent = (isClean ? `Чат активнее нормы — ботов по чату не видно. Спрятаться за таким чатом могло не больше ~${cleanHi}% зрителей` : sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`))
                 + (streamObj.sus && streamObj.sus.chat ? ` · в чате похожи на ботов ${Math.round(streamObj.sus.n / streamObj.sus.chat * 100)}% пишущих — они не считаются живыми` : "")
                 + (noteOf(ch && ch.name) ? ` · 💬 стример объяснил: ${noteOf(ch.name)}` : "")
                 + (streamObj.tour ? " · турнир/ивент — зрители смотрят и через встраивания, поэтому этот стрим не оцениваем" : "")
