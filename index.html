@@ -266,6 +266,7 @@
 
         <!-- ==================== ВКЛАДКА 2: РАЗБОР СТРИМА ==================== -->
         <section id="viewStream" class="hidden space-y-6">
+            <button onclick="goHome()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-twitch-surface border border-twitch-border text-twitch-muted hover:text-white cursor-pointer" aria-label="Назад ко всем каналам">← Все каналы</button>
 
             <!-- Панель выбора канала и быстрых кейсов -->
             <div class="bg-twitch-surface border border-twitch-border rounded-2xl p-4 sm:p-5 space-y-4">
@@ -917,6 +918,7 @@
             if (HASH_DONE) return; HASH_DONE = true;
             const h = decodeURIComponent((location.hash || "").slice(1)).trim().toUpperCase();
             if (h && channels.some(c => c.name === h)) openChannelStream(h);
+            else if (!h && document.getElementById("viewOverview").classList.contains("hidden")) goHome();
         }
 
         function shareChannel() {
@@ -926,12 +928,21 @@
             try { navigator.clipboard.writeText(url).then(done, () => prompt("Скопируй ссылку:", url)); } catch (e) { prompt("Скопируй ссылку:", url); }
         }
 
+        let backY = 0;
+        function goHome() {
+            switchTab("overview");
+            requestAnimationFrame(() => window.scrollTo(0, backY));
+        }
         function openChannelStream(name) {
-            try { history.replaceState(null, "", "#" + name.toLowerCase()); } catch (e) {}
+            const fromHome = !document.getElementById("viewOverview").classList.contains("hidden");
+            if (fromHome) backY = window.scrollY;
+            // с главной — новая запись в истории, чтобы кнопка «назад» телефона/браузера вернула к таблице
+            try { if (fromHome && location.hash.slice(1).toLowerCase() !== name.toLowerCase()) history.pushState(null, "", "#" + name.toLowerCase()); else history.replaceState(null, "", "#" + name.toLowerCase()); } catch (e) {}
             selectedChannelName = name;
             const match = getAllStreams().find(st => st.channel === name);
             if (match) selectedEventId = match.id;
             switchTab("stream");
+            if (fromHome) window.scrollTo(0, 0);
         }
 
         function selectEventPreset(eventId) {
