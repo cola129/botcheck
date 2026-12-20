@@ -141,7 +141,7 @@
             </div>
 
             <!-- Растут и рейды -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div id="growRaidWrap" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div id="growBox" class="min-w-0 bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
                     <div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-sm font-bold text-white">🚀 Растут за неделю</h2><span class="text-[10px] text-twitch-muted">онлайн за 7 дней против прошлых 3 недель</span></div>
                     <div id="growList" class="space-y-1.5"></div>
@@ -567,7 +567,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221001939";
+        const BUILD = "20261221002001";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -918,6 +918,7 @@
                     <span class="text-xs font-bold text-twitch-green">+${Math.round(k * 100)}%</span></button>`; }).join("");
             const rl = (RAW_OBJ && RAW_OBJ.raid_log || []).slice().sort((a, b) => b[3] - a[3]).slice(0, 7);
             rb.style.display = rl.length ? "" : "none";
+            document.getElementById("growRaidWrap").style.display = (g.length || rl.length) ? "" : "none";
             document.getElementById("raidList").innerHTML = rl.map(([t, f, to, n]) => `<div class="flex items-center justify-between gap-2 bg-twitch-bg border border-twitch-border rounded-xl px-3 py-2">
                 <span class="text-sm text-white truncate min-w-0"><button onclick="openChannelStream('${escH(f).toUpperCase()}')" class="font-bold hover:text-twitch-purple cursor-pointer">${escH(f).toUpperCase()}</button> <span class="text-twitch-muted">→</span> <button onclick="openChannelStream('${escH(to).toUpperCase()}')" class="font-bold hover:text-twitch-purple cursor-pointer">${escH(to).toUpperCase()}</button></span>
                 <span class="text-[11px] text-twitch-muted whitespace-nowrap"><b class="text-white">${fmtNum(n)}</b> зрит. · ${new Date(t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></div>`).join("");
