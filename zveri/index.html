@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Звери мира — 3D-глобус</title>
+<meta name="description" content="Крути глобус, нажимай на страну и смотри, какие животные там водятся: факты, размеры, питание. Поиск по зверям и странам.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07141d;--bg2:#0c2230;--card:#10293a;--line:#1f4256;--ink:#eef5f3;--mut:#9db6bf;--sea1:#2a7fa3;--sea2:#0b3550;--land:#d8c79b;--land2:#c9b47e;--hot:#ff7a3d;--hl:#ffc145;--ok:#7bd389}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(1200px 700px at 30% 40%,#0f2e40 0%,var(--bg) 60%);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);min-height:100vh}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:18px max(3vw,16px) 12px}
+@media(max-width:900px){.stage{position:relative;height:auto;padding-bottom:0}}
+h1{margin:0;font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:800}
+.lead{margin:6px 0 0;color:var(--mut);max-width:56ch}
+.globe{position:relative;flex:1;display:grid;place-items:center;touch-action:none;margin-top:8px}
+@media(max-width:900px){.globe{height:min(92vw,560px);flex:none}}
+#g{width:100%;height:100%;max-height:100%;display:block;cursor:grab;user-select:none;-webkit-user-select:none}
+#g.drag{cursor:grabbing}
+.cty{fill:var(--land);stroke:#0b2a3c;stroke-width:.5;transition:fill .15s}
+.cty:hover{fill:#f2b98a}
+.cty.hl{fill:var(--hl)}
+.cty.sel{fill:var(--hot)}
+.grat{fill:none;stroke:#ffffff;stroke-opacity:.09;stroke-width:.6}
+.zoom{position:absolute;right:6px;bottom:10px;display:flex;flex-direction:column;gap:8px}
+.zoom button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#0d2636cc;font-size:22px;font-weight:700;cursor:pointer}
+@media(max-width:900px){.hint{display:none}}
+.hint{position:absolute;left:6px;bottom:12px;font-size:13px;color:var(--mut);background:#0d2636aa;padding:6px 10px;border-radius:10px}
+#tip{position:fixed;pointer-events:none;background:#0d2636;border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:14px;font-weight:500;display:none;z-index:9;white-space:nowrap}
+</style>
+<div class="app">
+<section class="stage">
+  <h1>Звери мира</h1>
+  <p class="lead">Крути глобус, нажимай на страну — увидишь её зверей с фактами. Или найди животное и посмотри, где оно живёт.</p>
+  <div class="globe" id="gw">
+    <svg id="g" role="img" aria-label="Глобус. Перетаскивай, чтобы вращать, нажимай на страну"></svg>
+    <div class="hint" id="hint">Тяни, чтобы вращать · колесо или щипок — приблизить</div>
+    <div class="zoom"><button id="zin" type="button" aria-label="Приблизить">+</button><button id="zout" type="button" aria-label="Отдалить">−</button><button id="zspin" type="button" aria-label="Вращение вкл/выкл" title="Автовращение">⟳</button></div>
+  </div>
+</section>
+
+<style>
+.side{background:var(--bg2);border-left:1px solid var(--line);padding:18px max(3vw,16px) 40px;min-height:100vh}
+@media(max-width:900px){.side{border-left:0;border-top:1px solid var(--line);border-radius:22px 22px 0 0}}
+.find{position:relative}
+.find input{width:100%;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-size:16px}
+#res{position:absolute;left:0;right:0;top:54px;background:var(--card);border:1px solid var(--line);border-radius:14px;max-height:340px;overflow:auto;z-index:5;display:none;box-shadow:0 12px 30px #0008}
+#res button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 14px;cursor:pointer;min-height:44px}
+#res button:hover,#res button:focus{background:#16384c}
+#res small{color:var(--mut)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+.btn{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer;font-weight:500}
+.btn.hot{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:700}
+h2{margin:0;font-size:clamp(26px,3vw,36px);line-height:1.1}
+.meta{color:var(--mut);margin:4px 0 12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 13px;cursor:pointer;min-height:38px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+#inq{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px;margin-bottom:14px}
+.list{display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card h3{margin:0;font-size:20px;line-height:1.2;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.cls{font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap;color:#08151d}
+.lat{color:var(--mut);font-size:13px;font-style:italic;margin-top:2px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:10px 0 8px;font-size:14px}
+dt{color:var(--mut)}dd{margin:0}
+.facts{margin:6px 0 4px;padding-left:20px}
+.facts li{margin:3px 0}
+.more{background:none;border:0;color:var(--hl);cursor:pointer;padding:6px 0;font-weight:500;min-height:36px}
+.ctys{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ctys button{border:1px solid var(--line);background:#0c2230;border-radius:10px;padding:7px 12px;cursor:pointer;min-height:38px;font-size:14px}
+.empty{color:var(--mut);padding:10px 0}
+footer{margin-top:24px;color:var(--mut);font-size:13px;line-height:1.5}
+footer a{color:var(--mut)}
+</style>
+<aside class="side" aria-live="polite">
+  <div class="find">
+    <input id="q" type="search" placeholder="Найти зверя или страну: тигр, панда, Ливан…" autocomplete="off" aria-label="Поиск зверя или страны">
+    <div id="res" role="listbox"></div>
+  </div>
+  <div class="acts">
+    <button class="btn hot" id="rnd" type="button">Случайный зверь</button>
+    <button class="btn" id="rndc" type="button">Случайная страна</button>
+  </div>
+  <h2 id="ttl">Россия</h2>
+  <p class="meta" id="meta"></p>
+  <div class="chips" id="chips"></div>
+  <input id="inq" type="search" placeholder="Искать среди зверей этой страны" autocomplete="off" aria-label="Поиск в стране">
+  <div class="list" id="list"></div>
+  <footer>
+    Животных: <b id="na">—</b> · стран: <b id="nc">—</b>. Для каждой страны показаны самые известные звери её региона и местные виды — это не полный перечень всей фауны. Размеры даны примерно, «до» — для крупных особей.<br>
+    <a href="../">← BotCheck</a>
+  </footer>
+</aside>
+</div>
+<div id="tip"></div>
+
+<script src="lib/d3-array.min.js"></script>
+<script src="lib/d3-geo.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="animals.js"></script>
+<script src="countries.js"></script>
+<script>
+{
+const A = window.ANIMALS, C = window.COUNTRIES;
+const CLS = { m: ["Млекопитающие", "#7bd389"], b: ["Птицы", "#8ec5ff"], r: ["Рептилии", "#ffd166"], a: ["Амфибии", "#c3a6ff"], f: ["Рыбы", "#6ee7e0"], i: ["Насекомые и пауки", "#ff9fb2"] };
+const CLS1 = { m: "млекопитающее", b: "птица", r: "рептилия", a: "амфибия", f: "рыба", i: "беспозвоночное" };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const where = {};
+Object.entries(C).forEach(([id, [, l]]) => l.forEach(k => (where[k] = where[k] || []).push(id)));
+$("na").textContent = Object.keys(A).length; $("nc").textContent = Object.keys(C).length;
+
+// ---------- глобус ----------
+const svg = $("g"), gw = $("gw"), tip = $("tip");
+let W = 600, H = 600, R = 280, zoom = 1, rot = [-60, -35, 0], spin = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const proj = d3.geoOrthographic().clipAngle(90).precision(0.4);
+const path = d3.geoPath(proj);
+const grat = d3.geoGraticule10();
+let feats = [], byId = {}, nodes = [];
+svg.innerHTML = `<defs>
+  <radialGradient id="sea" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#3a9cc2"/><stop offset=".6" stop-color="#155775"/><stop offset="1" stop-color="#082a3f"/></radialGradient>
+  <radialGradient id="shade" cx="35%" cy="30%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+  <radialGradient id="glow" r="50%"><stop offset=".86" stop-color="#5fc4ff" stop-opacity=".0"/><stop offset=".9" stop-color="#5fc4ff" stop-opacity=".35"/><stop offset="1" stop-color="#5fc4ff" stop-opacity="0"/></radialGradient>
+</defs>
+<circle id="glowc" fill="url(#glow)"/><circle id="ocean" fill="url(#sea)"/><path id="gr" class="grat"/><g id="lands"></g><circle id="shadec" fill="url(#shade)" pointer-events="none"/>
+<text id="load" text-anchor="middle" fill="#9db6bf" font-size="16">Загружаю глобус…</text>`;
+const lands = svg.querySelector("#lands");
+
+function size() {
+  const r = gw.getBoundingClientRect();
+  W = Math.max(280, r.width); H = Math.max(280, r.height);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  R = Math.min(W, H) / 2 - 18;
+  const cx = W / 2, cy = H / 2;
+  for (const [id, k] of [["ocean", 1], ["shadec", 1], ["glowc", 1.12]]) { const c = svg.querySelector("#" + id); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", R * zoom * k); }
+  const t = svg.querySelector("#load"); if (t) { t.setAttribute("x", cx); t.setAttribute("y", cy); }
+  draw();
+}
+function draw() {
+  proj.translate([W / 2, H / 2]).scale(R * zoom).rotate(rot);
+  for (const id of ["ocean", "shadec"]) svg.querySelector("#" + id).setAttribute("r", R * zoom);
+  svg.querySelector("#glowc").setAttribute("r", R * zoom * 1.12);
+  svg.querySelector("#gr").setAttribute("d", path(grat) || "");
+  for (const n of nodes) n.el.setAttribute("d", path(n.f) || "");
+}
+const ro = new ResizeObserver(size); ro.observe(gw);
+
+fetch("countries-110m.json").then(r => r.json()).then(topo => {
+  feats = topojson.feature(topo, topo.objects.countries).features;
+  svg.querySelector("#load")?.remove();
+  lands.innerHTML = feats.map((f, i) => { const id = f.id || f.properties.name; return `<path class="cty" data-i="${i}" data-id="${esc(id)}"></path>`; }).join("");
+  nodes = [...lands.children].map(el => { const f = feats[+el.dataset.i]; const id = el.dataset.id; byId[id] = f; return { el, f, id }; });
+  size();
+  const start = decodeURIComponent(location.hash.slice(1));
+  if (start.startsWith("a-") && A[start.slice(2)]) showAnimal(start.slice(2)); else selectCountry(C[start] ? start : "643", !C[start]);
+  requestAnimationFrame(tick);
+}).catch(() => { const t = svg.querySelector("#load"); if (t) t.textContent = "Не удалось загрузить глобус"; });
+
+// автовращение
+let last = 0;
+function tick(t) {
+  if (spin && !dragging && !anim) { rot[0] += (t - last) * 0.006; draw(); }
+  last = t; requestAnimationFrame(tick);
+}
+$("zspin").addEventListener("click", () => { spin = !spin; });
+
+// перетаскивание, щипок, колесо
+let dragging = false, moved = 0, p0 = null, r0 = null, pts = new Map(), pinch0 = 0, z0 = 1;
+svg.addEventListener("pointerdown", e => {
+  svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = zoom; }
+  tip.style.display = "none"; dragging = true; moved = 0; p0 = [e.clientX, e.clientY]; r0 = rot.slice(); svg.classList.add("drag"); stopAnim();
+});
+svg.addEventListener("pointermove", e => {
+  if (!dragging) { hover(e); return; }
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; setZoom(z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (pinch0 || 1)); moved = 99; return; }
+  const dx = e.clientX - p0[0], dy = e.clientY - p0[1]; moved = Math.max(moved, Math.hypot(dx, dy));
+  const k = 75 / (R * zoom);
+  rot = [r0[0] + dx * k, Math.max(-85, Math.min(85, r0[1] - dy * k)), 0]; draw();
+});
+function up(e) {
+  pts.delete(e.pointerId);
+  if (pts.size) return;
+  dragging = false; svg.classList.remove("drag");
+  if (moved < 6) { const p = e.target.closest?.(".cty"); if (p) selectCountry(p.dataset.id); }
+}
+svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+svg.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+svg.addEventListener("wheel", e => { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
+function setZoom(z) { zoom = Math.max(0.8, Math.min(7, z)); draw(); }
+$("zin").addEventListener("click", () => setZoom(zoom * 1.35));
+$("zout").addEventListener("click", () => setZoom(zoom / 1.35));
+function hover(e) {
+  const p = e.target.closest?.(".cty"); if (!p) { tip.style.display = "none"; return; }
+  const c = C[p.dataset.id]; tip.textContent = c ? `${c[0]} · ${c[1].length} зв.` : p.dataset.id;
+  tip.style.display = "block"; tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY - 30) + "px";
+}
+
+// плавный поворот к стране
+let anim = null;
+function stopAnim() { if (anim) cancelAnimationFrame(anim.raf); anim = null; }
+function flyTo(f, fit) {
+  stopAnim(); tip.style.display = "none";
+  const [lon, lat] = d3.geoCentroid(f);
+  const from = rot.slice(), to = [-lon, Math.max(-80, Math.min(80, -lat)), 0];
+  let d = to[0] - from[0]; d = ((d + 540) % 360) - 180; to[0] = from[0] + d;
+  const zFrom = zoom;
+  let zTo = zoom;
+  if (fit) { const a = d3.geoArea(f); zTo = Math.max(1, Math.min(5, 0.25 / Math.sqrt(a + 1e-4))); if (a > 0.3) zTo = 1; }
+  const t0 = performance.now(), dur = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 900;
+  const step = t => {
+    const k = Math.min(1, (t - t0) / dur), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    rot = [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e, 0];
+    zoom = zFrom + (zTo - zFrom) * e; draw();
+    if (k < 1) anim.raf = requestAnimationFrame(step); else anim = null;
+  };
+  anim = { raf: requestAnimationFrame(step) };
+}
+function mark(ids, cls) {
+  lands.querySelectorAll(".cty." + cls).forEach(p => p.classList.remove(cls));
+  ids.forEach(id => lands.querySelectorAll(`.cty[data-id="${CSS.escape(id)}"]`).forEach(p => p.classList.add(cls)));
+}
+
+// ---------- панель ----------
+let curC = null, filt = "all", sub = "";
+function card(k, open) {
+  const [n, lat, cl, sz, food, hab, facts] = A[k];
+  const ws = where[k] || [];
+  return `<article class="card" data-k="${k}">
+    <h3><span>${esc(n)}</span><span class="cls" style="background:${CLS[cl][1]}">${CLS1[cl]}</span></h3>
+    <div class="lat">${esc(lat)}</div>
+    <dl><dt>Размер</dt><dd>${esc(sz)}</dd><dt>Питание</dt><dd>${esc(food)}</dd><dt>Где живёт</dt><dd>${esc(hab)}</dd></dl>
+    <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
+    ${ws.length > 1 && !open ? `<button class="more" type="button" data-where="${k}">Ещё в ${ws.length - 1} ${plural(ws.length - 1, "стране", "странах", "странах")} — показать на глобусе</button>` : ""}
+  </article>`;
+}
+function plural(n, a, b, c) { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : (m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c); }
+
+function selectCountry(id, quiet) {
+  const c = C[id]; if (!c) return;
+  curC = id; filt = "all"; sub = ""; $("inq").value = "";
+  mark([id], "sel"); mark([], "hl");
+  if (byId[id]) flyTo(byId[id], !quiet);
+  if (quiet) spin = spin; else spin = false;
+  try { history.replaceState(null, "", "#" + encodeURIComponent(id)); } catch (e) {}
+  $("ttl").textContent = c[0];
+  $("inq").style.display = c[1].length > 5 ? "" : "none";
+  renderCountry();
+}
+function renderCountry() {
+  const [name, list] = C[curC];
+  const counts = {}; list.forEach(k => counts[A[k][2]] = (counts[A[k][2]] || 0) + 1);
+  $("meta").textContent = `${list.length} ${plural(list.length, "зверь", "зверя", "зверей")} · листай вниз`;
+  const keys = Object.keys(CLS).filter(c => counts[c]);
+  $("chips").innerHTML = keys.length > 1 ? [`<button type="button" data-f="all" aria-pressed="${filt === "all"}">Все · ${list.length}</button>`, ...keys.map(c => `<button type="button" data-f="${c}" aria-pressed="${filt === c}">${CLS[c][0]} · ${counts[c]}</button>`)].join("") : "";
+  const q = sub.trim().toLowerCase();
+  const shown = list.filter(k => (filt === "all" || A[k][2] === filt) && (!q || A[k][0].toLowerCase().includes(q) || A[k][1].toLowerCase().includes(q)));
+  $("list").innerHTML = shown.length ? shown.map(k => card(k)).join("") : `<p class="empty">Никого не нашлось — попробуй другое слово или фильтр.</p>`;
+}
+function showAnimal(k) {
+  const ids = where[k] || [];
+  mark(ids, "hl"); mark(curC ? [curC] : [], "sel");
+  if (ids[0] && byId[ids[0]]) flyTo(byId[ids[0]], false);
+  spin = false;
+  try { history.replaceState(null, "", "#a-" + k); } catch (e) {}
+  $("ttl").textContent = A[k][0];
+  $("meta").textContent = `Водится в ${ids.length} ${plural(ids.length, "стране", "странах", "странах")} — они подсвечены жёлтым на глобусе.`;
+  $("chips").innerHTML = ""; $("inq").style.display = "none";
+  $("list").innerHTML = card(k, true) + `<div class="card"><h3><span>Где водится</span></h3><div class="ctys">${ids.map(id => `<button type="button" data-go="${esc(id)}">${esc(C[id][0])}</button>`).join("")}</div></div>`;
+}
+
+$("chips").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; filt = b.dataset.f; renderCountry(); });
+$("inq").addEventListener("input", e => { sub = e.target.value; renderCountry(); });
+$("list").addEventListener("click", e => {
+  const w = e.target.closest("[data-where]"); if (w) { showAnimal(w.dataset.where); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  const g = e.target.closest("[data-go]"); if (g) selectCountry(g.dataset.go);
+});
+
+// ---------- поиск ----------
+const res = $("res");
+const norm = s => s.toLowerCase().replace(/ё/g, "е");
+$("q").addEventListener("input", e => {
+  const q = norm(e.target.value.trim());
+  if (!q) { res.style.display = "none"; return; }
+  const an = Object.keys(A).filter(k => norm(A[k][0]).includes(q) || norm(A[k][1]).includes(q)).slice(0, 8);
+  const cs = Object.keys(C).filter(id => norm(C[id][0]).includes(q)).slice(0, 6);
+  res.innerHTML = [...cs.map(id => `<button type="button" data-c="${esc(id)}"><span>${esc(C[id][0])}</span><small>страна · ${C[id][1].length} зв.</small></button>`),
+    ...an.map(k => `<button type="button" data-a="${k}"><span>${esc(A[k][0])}</span><small>${CLS1[A[k][2]]} · ${(where[k] || []).length} стр.</small></button>`)].join("")
+    || `<div class="empty" style="padding:12px 14px">Ничего не нашлось</div>`;
+  res.style.display = "block";
+});
+res.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  res.style.display = "none"; $("q").value = "";
+  if (b.dataset.c) selectCountry(b.dataset.c); else showAnimal(b.dataset.a);
+});
+document.addEventListener("click", e => { if (!e.target.closest(".find")) res.style.display = "none"; });
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") { const b = res.querySelector("button"); if (b) b.click(); } if (e.key === "Escape") res.style.display = "none"; });
+
+$("rnd").addEventListener("click", () => { const ks = Object.keys(A); showAnimal(ks[Math.floor(Math.random() * ks.length)]); });
+$("rndc").addEventListener("click", () => { const ks = Object.keys(C); selectCountry(ks[Math.floor(Math.random() * ks.length)]); });
+addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)); if (C[h] && h !== curC) selectCountry(h); else if (h.startsWith("a-") && A[h.slice(2)]) showAnimal(h.slice(2)); });
+}
+</script>
+</body>
+</html>
