@@ -274,10 +274,14 @@ def count_chatters(logins, minutes):
             u = users[chan].get(login)
             if u is None:
                 b = tags.get("badges", "")
-                u = users[chan][login] = {"id": tags.get("user-id", ""), "ts": [],
+                u = users[chan][login] = {"id": tags.get("user-id", ""), "ts": [], "msgs": [], "reply": 0,
                     "badge": any(x in b for x in ("subscriber", "founder", "vip", "moderator", "broadcaster"))}
             if len(u["ts"]) < 60:
                 u["ts"].append(time.time())
+            if len(u["msgs"]) < 30:
+                u["msgs"].append(parts[3][1:300] if len(parts) > 3 else "")
+            if tags.get("reply-parent-msg-id"):
+                u["reply"] += 1
 
     buf = ""
     def pump(timeout):
@@ -311,8 +315,8 @@ def count_chatters(logins, minutes):
             {l: sorted(b) for l, b in bots_seen.items() if b}, users)
 
 
-MULTI_CHATS = int(os.environ.get("MULTI_CHATS", 4))   # пишет одновременно в стольких чатах и больше
-YOUNG_DAYS = int(os.environ.get("YOUNG_DAYS", 14))    # аккаунт моложе стольких дней
+YOUNG_DAYS = int(os.environ.get("YOUNG_DAYS", 14))    # «новый» аккаунт — моложе стольких дней
+SUS_SCORE = int(os.environ.get("SUS_SCORE", 3))       # с какого числа баллов аккаунт считаем ботом
 
 
 def account_ages(h, ids):
@@ -333,35 +337,63 @@ def account_ages(h, ids):
     return out
 
 
+def norm_msg(t):
+    t = re.sub(r"https?://\S+", "", t.lower())
+    t = re.sub(r"[^\w\s]", "", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def suspicious_chatters(h, per_chan):
     """
-    Ищет ботов, которые пишут в чат как люди. Признаки:
-      multi  — один аккаунт пишет одновременно в MULTI_CHATS+ разных чатах;
-      young  — аккаунт моложе YOUNG_DAYS дней и без значка саба/VIP/модера;
-      rhythm — 5+ сообщений через почти одинаковые промежутки (как по таймеру).
-    Сабы, VIP и модеры не помечаются никогда.
-    Возвращает {канал: {"n": подозрительных, "multi": .., "young": .., "rhythm": ..}}.
+    Ищет ботов, которые пишут в чат как люди. Ни один признак сам по себе не делает аккаунт ботом —
+    баллы складываются, ботом считаем от SUS_SCORE баллов.
+      multi    — пишет в нескольких чатах за те же минуты: 3–4 чата +1, 5–7 +2, 8+ +3
+                 (человек в Chatterino тоже может, поэтому это не приговор);
+      young    — аккаунт моложе YOUNG_DAYS дней +1, моложе 3 дней +2 (новички бывают живыми);
+      rhythm   — 5+ сообщений через почти одинаковые промежутки, как по таймеру +2;
+      template — тот же текст (от 8 символов) пишут 3+ разных аккаунта в 2+ разных чатах +2
+                 (копипаста внутри одного чата — нормальное поведение людей, её не трогаем);
+      cluster  — 5+ аккаунтов ходят ровно по одному и тому же набору из 3+ чатов +2
+                 (так работают фермы, в том числе из ворованных старых аккаунтов).
+    Признаки живого человека снимают баллы: отвечает на чужие сообщения (−1), пишет разное —
+    5+ непохожих сообщений длиннее 15 символов (−1). Сабы, VIP и модеры не помечаются никогда.
     """
     chans_of = {}
     for chan, us in per_chan.items():
         for login in us:
             chans_of.setdefault(login, set()).add(chan)
+    # шаблонные сообщения, разошедшиеся по нескольким чатам
+    spread = {}
+    for chan, us in per_chan.items():
+        for login, u in us.items():
+            for m in set(norm_msg(x) for x in u.get("msgs", [])):
+                if len(m) >= 8:
+                    e = spread.setdefault(m, [set(), set()]); e[0].add(login); e[1].add(chan)
+    templ = {m for m, (ls, cs) in spread.items() if len(ls) >= 3 and len(cs) >= 2}
+    # одинаковые наборы чатов у многих аккаунтов
+    sig = {}
+    for login, cs in chans_of.items():
+        if len(cs) >= 3:
+            sig.setdefault(frozenset(cs), []).append(login)
+    in_cluster = {l for ls in sig.values() if len(ls) >= 5 for l in ls}
+
     ids = {u["id"] for us in per_chan.values() for u in us.values() if not u["badge"]}
     t = time.time()
     ages = account_ages(h, sorted(ids))
-    print(f"проверено аккаунтов: {len(ages)} за {time.time() - t:.0f} c")
+    print(f"проверено аккаунтов: {len(ages)} за {time.time() - t:.0f} c | шаблонов по чатам: {len(templ)} | аккаунтов в кластерах: {len(in_cluster)}")
     out = {}
     for chan, us in per_chan.items():
-        r = {"n": 0, "multi": 0, "young": 0, "rhythm": 0}
+        r = {"n": 0, "multi": 0, "young": 0, "rhythm": 0, "template": 0, "cluster": 0}
         for login, u in us.items():
             if u["badge"]:
                 continue
-            flags = []
-            if len(chans_of.get(login, ())) >= MULTI_CHATS:
-                flags.append("multi")
+            score, flags = 0, []
+            nc = len(chans_of.get(login, ()))
+            if nc >= 3:
+                score += 1 if nc <= 4 else 2 if nc <= 7 else 3; flags.append("multi")
             age = ages.get(u["id"])
             if age is not None and age < YOUNG_DAYS:
-                flags.append("young")
+                score += 2 if age < 3 else 1; flags.append("young")
             ts = u["ts"]
             if len(ts) >= 5:
                 gaps = [b - a for a, b in zip(ts, ts[1:])]
@@ -369,8 +401,17 @@ def suspicious_chatters(h, per_chan):
                 if mean > 3:
                     sd = (sum((g - mean) ** 2 for g in gaps) / len(gaps)) ** .5
                     if sd / mean < 0.12:
-                        flags.append("rhythm")
-            if flags:
+                        score += 2; flags.append("rhythm")
+            msgs = [norm_msg(x) for x in u.get("msgs", [])]
+            if any(m in templ for m in msgs):
+                score += 2; flags.append("template")
+            if login in in_cluster:
+                score += 2; flags.append("cluster")
+            if u.get("reply"):
+                score -= 1
+            if len({m for m in msgs if len(m) > 15}) >= 5:
+                score -= 1
+            if score >= SUS_SCORE:
                 r["n"] += 1
                 for f in flags:
                     r[f] += 1
@@ -412,10 +453,10 @@ def main():
         sr = sus.get(login, {})
         st["pts"].append([t0, viewers, chat.get(login, 0), 1 if restricted.get(login) else 0, sr.get("n", 0)])
         if sr and chat.get(login):
-            agg = st.setdefault("sus", {"chat": 0, "n": 0, "multi": 0, "young": 0, "rhythm": 0})
+            agg = st.setdefault("sus", {"chat": 0, "n": 0})
             agg["chat"] += chat.get(login, 0)
-            for k in ("n", "multi", "young", "rhythm"):
-                agg[k] += sr.get(k, 0)
+            for k in ("n", "multi", "young", "rhythm", "template", "cluster"):
+                agg[k] = agg.get(k, 0) + sr.get(k, 0)
         last = ch.get("fol_at")
         if not last or now - datetime.fromisoformat(last) > timedelta(hours=20):
             f = followers(h, s["user_id"])
