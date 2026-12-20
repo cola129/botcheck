@@ -235,13 +235,15 @@ def parse_tags(raw):
     return out
 
 
-def count_chatters(logins, minutes):
+def count_chatters(logins, minutes, sampler=None, every=120):
     """
     Анонимно слушает чаты `minutes` минут.
     Возвращает ({канал: уникальных_людей}, {канал: чат_ограничен}, {канал: чат_ботов_отброшено},
                 {канал: {логин: {"id", "ts": [время сообщений], "badge": есть саб/вип/модер}}}).
     """
     users = {l: {} for l in logins}
+    raids = {l: [] for l in logins}            # [(время, зрителей_в_рейде)]
+    samples = {l: [] for l in logins}          # [(время, онлайн)] каждые `every` секунд
     restricted = {l: False for l in logins}
     bots_seen = {l: set() for l in logins}
 
@@ -266,6 +268,9 @@ def count_chatters(logins, minutes):
         if cmd == "ROOMSTATE":
             if tags.get("subs-only") == "1" or tags.get("emote-only") == "1":
                 restricted[chan] = True
+        elif cmd == "USERNOTICE" and tags.get("msg-id") == "raid":
+            try: raids[chan].append((time.time(), int(tags.get("msg-param-viewerCount", "0"))))
+            except ValueError: pass
         elif cmd == "PRIVMSG" and ln.startswith(":") and "!" in ln:
             login = ln[1:ln.index("!")].lower()
             if is_bot(login):
@@ -306,13 +311,45 @@ def count_chatters(logins, minutes):
         users[l].clear()
         bots_seen[l].clear()
 
+    def take_sample():
+        if not sampler: return
+        try:
+            now_v = sampler()
+            tnow = time.time()
+            for l, v in now_v.items():
+                if l in samples: samples[l].append((tnow, v))
+        except Exception as e:
+            print("замер онлайна: ошибка", e)
+
     end = time.time() + minutes * 60
+    take_sample(); next_s = time.time() + every
     while time.time() < end:
         if not pump(5):
             break
+        if time.time() >= next_s:
+            take_sample(); next_s = time.time() + every
+    take_sample()
     s.close()
     return ({l: len(u) for l, u in users.items()}, restricted,
-            {l: sorted(b) for l, b in bots_seen.items() if b}, users)
+            {l: sorted(b) for l, b in bots_seen.items() if b}, users, samples, raids)
+
+
+def viewer_jumps(samples, raids):
+    """
+    Резкие скачки онлайна, которые не объясняются рейдом: рост больше чем на 25% (и минимум на 300)
+    за пару минут. Так обычно выглядит подключение ботов-зрителей. Возвращает {канал: [[t, было, стало]]}.
+    """
+    out = {}
+    for l, sm in samples.items():
+        for (t1, v1), (t2, v2) in zip(sm, sm[1:]):
+            grow = v2 - v1
+            if v1 <= 0 or grow < max(300, 0.25 * v1):
+                continue
+            raided = sum(n for t, n in raids.get(l, []) if t1 - 180 <= t <= t2)
+            if raided >= grow * 0.5:
+                continue
+            out.setdefault(l, []).append([int(t2), v1, v2])
+    return out
 
 
 YOUNG_DAYS = int(os.environ.get("YOUNG_DAYS", 14))    # «новый» аккаунт — моложе стольких дней
@@ -331,10 +368,15 @@ def account_ages(h, ids):
             if r.status_code == 429:
                 time.sleep(5); r = requests.get(API + "/users", headers=h, params=[("id", x) for x in chunk], timeout=30)
             for u in r.json().get("data", []):
-                out[u["id"]] = (now - datetime.fromisoformat(u["created_at"].replace("Z", "+00:00"))).days
+                out[u["id"]] = {"age": (now - datetime.fromisoformat(u["created_at"].replace("Z", "+00:00"))).days,
+                                "bare": ("user-default-pictures" in (u.get("profile_image_url") or "")) and not (u.get("description") or "").strip()}
         except Exception as e:
             print("возраст аккаунтов: ошибка", e)
     return out
+
+
+YEAR_TAIL = re.compile(r"(?<!\d)(19[5-9]\d|20[0-2]\d)$")
+AUTO_NAME = re.compile(r"^(?:[a-z]+_?\d{4,}|[a-z0-9]{12,}\d{3,}|user\d+)$")
 
 
 def norm_msg(t):
@@ -383,7 +425,7 @@ def suspicious_chatters(h, per_chan):
     print(f"проверено аккаунтов: {len(ages)} за {time.time() - t:.0f} c | шаблонов по чатам: {len(templ)} | аккаунтов в кластерах: {len(in_cluster)}")
     out = {}
     for chan, us in per_chan.items():
-        r = {"n": 0, "multi": 0, "young": 0, "rhythm": 0, "template": 0, "cluster": 0}
+        r = {"n": 0, "multi": 0, "young": 0, "rhythm": 0, "template": 0, "cluster": 0, "bare": 0, "autoname": 0}
         for login, u in us.items():
             if u["badge"]:
                 continue
@@ -391,9 +433,17 @@ def suspicious_chatters(h, per_chan):
             nc = len(chans_of.get(login, ()))
             if nc >= 3:
                 score += 1 if nc <= 4 else 2 if nc <= 7 else 3; flags.append("multi")
-            age = ages.get(u["id"])
+            # признаки профиля (возраст, пустой профиль, ник-автогенерат) вместе дают не больше 2 баллов:
+            # одним профилем живого новичка ботом не назовём — нужно ещё и подозрительное поведение
+            prof = ages.get(u["id"]) or {}
+            age = prof.get("age"); pscore = 0
             if age is not None and age < YOUNG_DAYS:
-                score += 2 if age < 3 else 1; flags.append("young")
+                pscore += 2 if age < 3 else 1; flags.append("young")
+            if prof.get("bare"):                      # стандартная аватарка и пустое описание
+                pscore += 1; flags.append("bare")
+            if AUTO_NAME.match(login) and not YEAR_TAIL.search(login):   # ник как у автогенератора (год рождения не считаем)
+                pscore += 1; flags.append("autoname")
+            score += min(pscore, 2)
             ts = u["ts"]
             if len(ts) >= 5:
                 gaps = [b - a for a, b in zip(ts, ts[1:])]
@@ -429,7 +479,10 @@ def main():
     if not streams:
         return
     t0 = int(time.time())
-    chat, restricted, bots, per_chan = count_chatters([s["user_login"] for s in streams], LISTEN_MIN)
+    sampler = lambda: {x["user_login"]: x["viewer_count"] for x in ru_streams(h)}
+    chat, restricted, bots, per_chan, samples, raids = count_chatters([s["user_login"] for s in streams], LISTEN_MIN, sampler)
+    jumps = viewer_jumps(samples, raids)
+    print("скачков онлайна без рейда:", sum(len(v) for v in jumps.values()), "| рейдов замечено:", sum(len(v) for v in raids.values()))
     try:
         sus = suspicious_chatters(h, per_chan)
     except Exception as e:
@@ -455,8 +508,12 @@ def main():
         if sr and chat.get(login):
             agg = st.setdefault("sus", {"chat": 0, "n": 0})
             agg["chat"] += chat.get(login, 0)
-            for k in ("n", "multi", "young", "rhythm", "template", "cluster"):
+            for k in ("n", "multi", "young", "rhythm", "template", "cluster", "bare", "autoname"):
                 agg[k] = agg.get(k, 0) + sr.get(k, 0)
+        if jumps.get(login):
+            st["jumps"] = (st.get("jumps", []) + jumps[login])[-20:]
+        if raids.get(login):
+            st["raids"] = st.get("raids", 0) + len(raids[login])
         last = ch.get("fol_at")
         if not last or now - datetime.fromisoformat(last) > timedelta(hours=20):
             f = followers(h, s["user_id"])
