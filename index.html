@@ -152,9 +152,9 @@
                     <p><strong class="text-white">2б. Устойчивость к выбросам.</strong> Берётся медиана по замерам, а не среднее, поэтому один странный замер (рейд, хост, перерыв) не сдвигает оценку.</p>
                     <p><strong class="text-white">2в. Живость чата (0–100).</strong> Есть у каждого канала с данными: показывает, активнее скольких процентов похожих каналов его чат (с поправкой на размер и категорию). 80 — чат живее, чем у 80% похожих; 10 — тише, чем у 90%. Это сравнение, а не обвинение.</p>
                     <p><strong class="text-white">3. Как получается процент.</strong> Если у канала пишет 2% зрителей, а норма его категории 3%, его чат на ⅓ тише обычного → оценка ~33% подозрительных. Если пишет столько же или больше нормы — 0%.</p>
-                    <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным.</p>
+                    <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. <strong class="text-white">Боты, которые пишут как зрители</strong>, тоже не считаются: аккаунт, который за те же минуты пишет в 4+ разных чатах; аккаунт моложе 14 дней без значка саба/VIP/модера; аккаунт, который пишет 5+ сообщений через почти одинаковые промежутки, как по таймеру. Сабов, VIP и модеров не помечаем никогда. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным.</p>
                     <p><strong class="text-white">5. Когда показываем процент.</strong> Только когда замеров 4 или больше и они стабильны от раза к разу. Пока данных мало — стоит «мало данных».</p>
-                    <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: ботов, которые сами пишут в чат. Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
+                    <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: «умных» ботов со старых аккаунтов, которые пишут осмысленно и только в одном чате. Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
                 </div>
             </details>
 
@@ -494,6 +494,9 @@
     </div>
 
     <script>
+        // живые чаттеры в замере: все пишущие минус похожие на ботов (5-е поле, есть с v3)
+        function chatOf(p) { return Math.max(0, p[2] - (p[4] || 0)); }
+
         // Точные данные всех 100 каналов (TwitchTracker, декабрь 2026)
         const DEFAULT_CHANNELS = [
             { rank: 1, name: "STROGO", avg: 38325, hours: 205.6, peak: 322154, followers: "2.41M", botPct: 15 },
@@ -958,7 +961,8 @@
             document.getElementById("sKpiLive").textContent = sHas ? "~" + fmtNum(streamLive) : "—";
             document.getElementById("sKpiLivePct").textContent = sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : "нужны данные чата";
             document.getElementById("sKpiBots").textContent = sHas ? "~" + fmtNum(streamBots) : "—";
-            document.getElementById("sKpiBotPct").textContent = sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`);
+            document.getElementById("sKpiBotPct").textContent = (sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`))
+                + (streamObj.sus && streamObj.sus.chat ? ` · в чате похожи на ботов ${Math.round(streamObj.sus.n / streamObj.sus.chat * 100)}% пишущих (в ${4}+ чатах сразу: ${streamObj.sus.multi}, новые аккаунты: ${streamObj.sus.young}, пишут по таймеру: ${streamObj.sus.rhythm})` : "");
 
             const labels = streamObj.labels;
             const totalSeries = streamObj.total;
@@ -1275,7 +1279,7 @@
             Object.values(obj.channels).forEach(ch => Object.values(ch.streams || {}).forEach(st =>
                 (st.pts || []).forEach(p => { if (inP(p[0]) && usable(p)) allPts.push(p); })));
             const buckets = {};
-            allPts.forEach(p => { const k = Math.floor(Math.log10(p[1]) * 4) / 4; (buckets[k] = buckets[k] || []).push(p[2] / p[1]); });
+            allPts.forEach(p => { const k = Math.floor(Math.log10(p[1]) * 4) / 4; (buckets[k] = buckets[k] || []).push(chatOf(p) / p[1]); });
             let sx = 0, sy = 0, sxx = 0, sxy = 0, sw = 0;
             Object.entries(buckets).forEach(([k, arr]) => {
                 const m = median(arr); if (arr.length < 20 || !(m > 0)) return;
@@ -1284,7 +1288,7 @@
             });
             let slope = sw && (sxx * sw - sx * sx) ? (sxy * sw - sx * sy) / (sxx * sw - sx * sx) : -0.3;
             slope = Math.max(-0.6, Math.min(0, slope));
-            const adj = p => (p[2] / p[1]) / Math.pow(p[1] / 1000, slope);   // доля, приведённая к каналу на 1000 зрителей
+            const adj = p => (chatOf(p) / p[1]) / Math.pow(p[1] / 1000, slope);   // доля, приведённая к каналу на 1000 зрителей
 
             // 1) по каждому каналу за 30 дней
             const tracked = [];
@@ -1313,6 +1317,7 @@
                         peak: Math.max(...pts.map(p => p[1])), avg: Math.round(pts.reduce((a, p) => a + p[1], 0) / pts.length),
                         labels: pts.map(p => new Date(p[0] * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })),
                         total: pts.map(p => p[1]),
+                        sus: st.sus || null,
                         markers: []
                     });
                 });
@@ -1396,7 +1401,7 @@
             if (lastT && nowS - lastT < 3600) {
                 Object.entries(obj.channels).forEach(([login, ch]) => Object.values(ch.streams || {}).forEach(st => {
                     const p = (st.pts || []).find(q => q[0] === lastT);
-                    if (p) NOW_LIVE.push({ name: login.toUpperCase(), viewers: p[1], chat: p[2], restricted: !!p[3], game: st.game || "" });
+                    if (p) NOW_LIVE.push({ name: login.toUpperCase(), viewers: p[1], chat: chatOf(p), restricted: !!p[3], game: st.game || "" });
                 }));
                 NOW_LIVE.sort((a, b) => b.viewers - a.viewers);
             }

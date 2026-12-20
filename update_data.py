@@ -238,9 +238,10 @@ def parse_tags(raw):
 def count_chatters(logins, minutes):
     """
     Анонимно слушает чаты `minutes` минут.
-    Возвращает ({канал: уникальных_людей}, {канал: чат_ограничен}, {канал: чат_ботов_отброшено}).
+    Возвращает ({канал: уникальных_людей}, {канал: чат_ограничен}, {канал: чат_ботов_отброшено},
+                {канал: {логин: {"id", "ts": [время сообщений], "badge": есть саб/вип/модер}}}).
     """
-    users = {l: set() for l in logins}
+    users = {l: {} for l in logins}
     restricted = {l: False for l in logins}
     bots_seen = {l: set() for l in logins}
 
@@ -256,7 +257,7 @@ def count_chatters(logins, minutes):
         if ln.startswith("@"):
             raw, _, ln = ln.partition(" ")
             tags = parse_tags(raw[1:])
-        parts = ln.split(" ")
+        parts = ln.split(" ", 3)
         if len(parts) < 3:
             return
         cmd, chan = parts[1], parts[2].lstrip("#")
@@ -269,8 +270,14 @@ def count_chatters(logins, minutes):
             login = ln[1:ln.index("!")].lower()
             if is_bot(login):
                 bots_seen[chan].add(login)
-            else:
-                users[chan].add(login)
+                return
+            u = users[chan].get(login)
+            if u is None:
+                b = tags.get("badges", "")
+                u = users[chan][login] = {"id": tags.get("user-id", ""), "ts": [],
+                    "badge": any(x in b for x in ("subscriber", "founder", "vip", "moderator", "broadcaster"))}
+            if len(u["ts"]) < 60:
+                u["ts"].append(time.time())
 
     buf = ""
     def pump(timeout):
@@ -301,7 +308,74 @@ def count_chatters(logins, minutes):
             break
     s.close()
     return ({l: len(u) for l, u in users.items()}, restricted,
-            {l: sorted(b) for l, b in bots_seen.items() if b})
+            {l: sorted(b) for l, b in bots_seen.items() if b}, users)
+
+
+MULTI_CHATS = int(os.environ.get("MULTI_CHATS", 4))   # пишет одновременно в стольких чатах и больше
+YOUNG_DAYS = int(os.environ.get("YOUNG_DAYS", 14))    # аккаунт моложе стольких дней
+
+
+def account_ages(h, ids):
+    """Дата создания аккаунтов через Helix /users (по 100 за запрос). Возвращает {id: дней}."""
+    out = {}
+    ids = [i for i in ids if i]
+    now = datetime.now(timezone.utc)
+    for i in range(0, len(ids), 100):
+        chunk = ids[i:i + 100]
+        try:
+            r = requests.get(API + "/users", headers=h, params=[("id", x) for x in chunk], timeout=30)
+            if r.status_code == 429:
+                time.sleep(5); r = requests.get(API + "/users", headers=h, params=[("id", x) for x in chunk], timeout=30)
+            for u in r.json().get("data", []):
+                out[u["id"]] = (now - datetime.fromisoformat(u["created_at"].replace("Z", "+00:00"))).days
+        except Exception as e:
+            print("возраст аккаунтов: ошибка", e)
+    return out
+
+
+def suspicious_chatters(h, per_chan):
+    """
+    Ищет ботов, которые пишут в чат как люди. Признаки:
+      multi  — один аккаунт пишет одновременно в MULTI_CHATS+ разных чатах;
+      young  — аккаунт моложе YOUNG_DAYS дней и без значка саба/VIP/модера;
+      rhythm — 5+ сообщений через почти одинаковые промежутки (как по таймеру).
+    Сабы, VIP и модеры не помечаются никогда.
+    Возвращает {канал: {"n": подозрительных, "multi": .., "young": .., "rhythm": ..}}.
+    """
+    chans_of = {}
+    for chan, us in per_chan.items():
+        for login in us:
+            chans_of.setdefault(login, set()).add(chan)
+    ids = {u["id"] for us in per_chan.values() for u in us.values() if not u["badge"]}
+    t = time.time()
+    ages = account_ages(h, sorted(ids))
+    print(f"проверено аккаунтов: {len(ages)} за {time.time() - t:.0f} c")
+    out = {}
+    for chan, us in per_chan.items():
+        r = {"n": 0, "multi": 0, "young": 0, "rhythm": 0}
+        for login, u in us.items():
+            if u["badge"]:
+                continue
+            flags = []
+            if len(chans_of.get(login, ())) >= MULTI_CHATS:
+                flags.append("multi")
+            age = ages.get(u["id"])
+            if age is not None and age < YOUNG_DAYS:
+                flags.append("young")
+            ts = u["ts"]
+            if len(ts) >= 5:
+                gaps = [b - a for a, b in zip(ts, ts[1:])]
+                mean = sum(gaps) / len(gaps)
+                if mean > 3:
+                    sd = (sum((g - mean) ** 2 for g in gaps) / len(gaps)) ** .5
+                    if sd / mean < 0.12:
+                        flags.append("rhythm")
+            if flags:
+                r["n"] += 1
+                for f in flags:
+                    r[f] += 1
+        out[chan] = r
+    return out
 
 
 def main():
@@ -314,7 +388,12 @@ def main():
     if not streams:
         return
     t0 = int(time.time())
-    chat, restricted, bots = count_chatters([s["user_login"] for s in streams], LISTEN_MIN)
+    chat, restricted, bots, per_chan = count_chatters([s["user_login"] for s in streams], LISTEN_MIN)
+    try:
+        sus = suspicious_chatters(h, per_chan)
+    except Exception as e:
+        print("подозрительные чаттеры: ошибка", e); sus = {}
+    del per_chan
 
     # повторный снимок онлайна в конце окна, чтобы взять среднее за тот же отрезок
     after = {s["user_login"]: s["viewer_count"] for s in ru_streams(h)}
@@ -330,7 +409,13 @@ def main():
         st = ch["streams"].setdefault(s["id"], {"start": s["started_at"], "pts": []})
         st["game"] = s["game_name"]
         st["title"] = s["title"][:120]
-        st["pts"].append([t0, viewers, chat.get(login, 0), 1 if restricted.get(login) else 0])
+        sr = sus.get(login, {})
+        st["pts"].append([t0, viewers, chat.get(login, 0), 1 if restricted.get(login) else 0, sr.get("n", 0)])
+        if sr and chat.get(login):
+            agg = st.setdefault("sus", {"chat": 0, "n": 0, "multi": 0, "young": 0, "rhythm": 0})
+            agg["chat"] += chat.get(login, 0)
+            for k in ("n", "multi", "young", "rhythm"):
+                agg[k] += sr.get(k, 0)
         last = ch.get("fol_at")
         if not last or now - datetime.fromisoformat(last) > timedelta(hours=20):
             f = followers(h, s["user_id"])
@@ -360,7 +445,8 @@ def main():
     data["updated"] = now.isoformat()
     data["listen_min"] = LISTEN_MIN
     data["first_run"] = data.get("first_run", now.isoformat())
-    data["v"] = 2
+    data["v"] = 3
+    data.setdefault("v3_since", now.isoformat())
     data.setdefault("v2_since", now.isoformat())
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
