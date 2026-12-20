@@ -137,7 +137,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
                 <p class="text-xs sm:text-sm text-twitch-text/90 leading-relaxed">
-                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление каждые 30 минут; часы и число стримов за 30 дней — из архива трансляций (VOD), включая время до запуска сайта (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Это не точный подсчёт ботов: процент показывается только после 4+ замеров, а диапазон погрешности — в «Разборе стрима». Подробно — в блоке «Как считаем» ниже.</p>
+                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление каждые 30 минут; часы и число стримов за 30 дней — из архива трансляций (VOD), включая время до запуска сайта (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Процент показывается после 4+ замеров. Подробно — в блоке «Как считаем» ниже.</p>
             </div>
 
             <!-- Как считаем -->
@@ -153,7 +153,7 @@
                     <p><strong class="text-white">2в. Живость чата (0–100).</strong> Есть у каждого канала с данными: показывает, активнее скольких процентов похожих каналов его чат (с поправкой на размер и категорию). 80 — чат живее, чем у 80% похожих; 10 — тише, чем у 90%. Это сравнение, а не обвинение.</p>
                     <p><strong class="text-white">3. Как получается процент.</strong> Если у канала пишет 2% зрителей, а норма его категории 3%, его чат на ⅓ тише обычного → оценка ~33% подозрительных. Если пишет столько же или больше нормы — 0%.</p>
                     <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным.</p>
-                    <p><strong class="text-white">5. Насколько можно верить.</strong> Процент показывается, только когда замеров 4 или больше и они не слишком прыгают (разброс не больше ±30%). Пока данных мало — стоит «мало данных». Диапазон для каждого стрима виден в «Разборе стрима» (клик по строке). Диапазон считается по самим данным: базовая погрешность метода ±8% плюс то, насколько сильно замеры канала прыгают от раза к разу. Чем больше замеров и чем они стабильнее, тем уже диапазон. Цвет числа замеров: <span class="text-twitch-green font-semibold">зелёный</span> — диапазон до ±12%, <span class="text-twitch-orange font-semibold">оранжевый</span> — до ±22%, <span class="text-twitch-red font-semibold">красный</span> — шире. Пример: «25%, реально 10–40%» — точная цифра где-то в этом промежутке.</p>
+                    <p><strong class="text-white">5. Когда показываем процент.</strong> Только когда замеров 4 или больше и они стабильны от раза к разу. Пока данных мало — стоит «мало данных».</p>
                     <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: ботов, которые сами пишут в чат. Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
                 </div>
             </details>
@@ -820,7 +820,7 @@
 
             tbody.innerHTML = sorted.map(c => {
                 let badgeClass = "bg-twitch-green/15 text-twitch-green border-twitch-green/30";
-                const confCls = c.conf === "высокая" ? "text-twitch-green" : (c.conf === "средняя" ? "text-twitch-orange" : "text-twitch-red");
+                const confCls = "text-twitch-muted";
                 if (!hasPct(c)) {
                     badgeClass = "bg-twitch-bg text-twitch-muted border-twitch-border";
                 } else if (c.botPct >= 35) {
@@ -958,7 +958,7 @@
             document.getElementById("sKpiLive").textContent = sHas ? "~" + fmtNum(streamLive) : "—";
             document.getElementById("sKpiLivePct").textContent = sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : "нужны данные чата";
             document.getElementById("sKpiBots").textContent = sHas ? "~" + fmtNum(streamBots) : "—";
-            document.getElementById("sKpiBotPct").textContent = sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` (реально ${Math.max(0, streamObj.botPct - ch.pm)}–${Math.min(100, streamObj.botPct + ch.pm)}%) · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`);
+            document.getElementById("sKpiBotPct").textContent = sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`);
 
             const labels = streamObj.labels;
             const totalSeries = streamObj.total;
