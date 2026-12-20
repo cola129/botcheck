@@ -16,13 +16,14 @@
   set TWITCH_CLIENT_ID=...  &  set TWITCH_CLIENT_SECRET=...
   python update_data.py
 """
-import json, os, random, re, socket, time
+import json, os, random, re, select, socket, time
 from datetime import datetime, timezone, timedelta
 import requests
 
 CID = os.environ["TWITCH_CLIENT_ID"]
 SECRET = os.environ["TWITCH_CLIENT_SECRET"]
-MIN_VIEWERS = int(os.environ.get("MIN_VIEWERS", 500))
+MIN_VIEWERS = int(os.environ.get("MIN_VIEWERS", 200))
+IRC_CONNS = int(os.environ.get("IRC_CONNS", 6))     # параллельных подключений к чатам (у каждого свой лимит входов)
 LISTEN_MIN = float(os.environ.get("LISTEN_MIN", 16))
 KEEP_DAYS = 35
 OUT = "data.json"
@@ -247,13 +248,19 @@ def count_chatters(logins, minutes, sampler=None, every=120):
     restricted = {l: False for l in logins}
     bots_seen = {l: set() for l in logins}
 
-    s = socket.create_connection(("irc.chat.twitch.tv", 6667), timeout=30)
-    s.sendall(b"CAP REQ :twitch.tv/tags twitch.tv/commands\r\n")
-    s.sendall(f"PASS SCHMOOPIIE\r\nNICK justinfan{random.randint(10000, 99999)}\r\n".encode())
+    def connect():
+        c = socket.create_connection(("irc.chat.twitch.tv", 6667), timeout=30)
+        c.sendall(b"CAP REQ :twitch.tv/tags twitch.tv/commands\r\n")
+        c.sendall(f"PASS SCHMOOPIIE\r\nNICK justinfan{random.randint(10000, 99999)}\r\n".encode())
+        return c
+    nconn = max(1, min(IRC_CONNS, (len(logins) + 59) // 60))
+    socks = [connect() for _ in range(nconn)]
+    bufs = {c: "" for c in socks}
+    cur = [None]          # сокет, с которого читаем строку (для PONG)
 
     def handle(ln):
         if ln.startswith("PING"):
-            s.sendall(b"PONG :tmi.twitch.tv\r\n")
+            cur[0].sendall(b"PONG :tmi.twitch.tv\r\n")
             return
         tags = {}
         if ln.startswith("@"):
@@ -288,28 +295,36 @@ def count_chatters(logins, minutes, sampler=None, every=120):
             if tags.get("reply-parent-msg-id"):
                 u["reply"] += 1
 
-    buf = ""
     def pump(timeout):
-        nonlocal buf
-        s.settimeout(timeout)
-        try:
-            data = s.recv(16384)
-        except socket.timeout:
-            return True
-        if not data:
-            return False
-        buf += data.decode("utf-8", "ignore")
-        *lines, buf = buf.split("\r\n")
-        for ln in lines:
-            handle(ln)
+        r, _, _ = select.select(socks, [], [], timeout)
+        for c in r:
+            try:
+                data = c.recv(65536)
+            except OSError:
+                data = b""
+            if not data:
+                return False
+            bufs[c] += data.decode("utf-8", "ignore")
+            *lines, bufs[c] = bufs[c].split("\r\n")
+            cur[0] = c
+            for ln in lines:
+                handle(ln)
         return True
 
-    for l in logins:                      # лимит Twitch: ~20 JOIN за 10 секунд
-        s.sendall(f"JOIN #{l}\r\n".encode())
-        pump(0.55)
+    # входим в чаты: каждое подключение — свой кусок каналов, ~20 входов за 10 секунд на подключение
+    slices = [logins[i::nconn] for i in range(nconn)]
+    for k in range(max(len(x) for x in slices)):
+        for c, sl in zip(socks, slices):
+            if k < len(sl):
+                c.sendall(f"JOIN #{sl[k]}\r\n".encode())
+        t_end = time.time() + 0.55
+        while time.time() < t_end:
+            pump(max(0.01, t_end - time.time()))
     for l in users:                       # считаем только после того, как зашли во все чаты
         users[l].clear()
         bots_seen[l].clear()
+        raids[l].clear()
+    print(f"чаты: {len(logins)} каналов через {nconn} подключений")
 
     def take_sample():
         if not sampler: return
@@ -329,7 +344,9 @@ def count_chatters(logins, minutes, sampler=None, every=120):
         if time.time() >= next_s:
             take_sample(); next_s = time.time() + every
     take_sample()
-    s.close()
+    for c in socks:
+        try: c.close()
+        except OSError: pass
     return ({l: len(u) for l, u in users.items()}, restricted,
             {l: sorted(b) for l, b in bots_seen.items() if b}, users, samples, raids)
 
@@ -520,6 +537,10 @@ def main():
             if f is not None:
                 ch["followers"] = f
                 ch["fol_at"] = now.isoformat()
+                # история фолловеров раз в ~сутки: резкий рост без причины — признак фолловботов
+                hist = ch.setdefault("fol_hist", [])
+                hist.append([int(now.timestamp()), f])
+                ch["fol_hist"] = hist[-40:]
 
     refresh_vods(h, data, [s["user_login"] for s in streams])
     try:
