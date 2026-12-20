@@ -166,7 +166,7 @@
                 <div class="mt-3 space-y-3 text-xs sm:text-sm text-twitch-text/90 leading-relaxed">
                     <div id="methodLive" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
                     <p><strong class="text-white">1. Что измеряется.</strong> Каждые 30 минут скрипт берёт онлайн всех RU-стримов от 200 зрителей из Twitch API и <span id="mListen">16</span> минут читает их чаты, считая <em>разных</em> людей, которые что-то написали.</p>
-                    <p><strong class="text-white">2. Что такое «норма».</strong> Для каждого канала считается доля пишущих: люди в чате ÷ онлайн. Норма — это <strong class="text-white">типичный канал</strong>: медиана этой доли среди каналов той же категории (Just Chatting, Dota 2, CS и т.д.), где набралось хотя бы 3 замера. Если чат активнее типичного — «✓ чисто», если тише — растёт оценка подозрительных. Если в категории меньше 6 таких каналов, берётся медиана по всем RU-каналам. Цифры живые и пересчитываются при каждом обновлении — смотри таблицу норм ниже.</p>
+                    <p><strong class="text-white">2. Что такое «норма».</strong> Для каждого канала считается доля пишущих: люди в чате ÷ онлайн. Норма — это <strong class="text-white">типичный канал</strong>: медиана этой доли среди каналов той же категории (Just Chatting, Dota 2, CS и т.д.), где набралось хотя бы 3 замера. Если чат активнее типичного — «✓ чисто», если тише — растёт оценка подозрительных. «✓ чисто» не значит ровно ноль ботов: по чату их не видно, но за активным чатом могла спрятаться небольшая часть зрителей — поэтому у таких каналов показан диапазон, например «0–1.1K» (до ~5–10% онлайна). Если в категории меньше 6 таких каналов, берётся медиана по всем RU-каналам. Цифры живые и пересчитываются при каждом обновлении — смотри таблицу норм ниже.</p>
                     <div id="methodNorms" class="flex flex-wrap gap-2"></div>
                     <p><strong class="text-white">2а. Поправка на размер канала.</strong> Чем больше зрителей, тем меньше доля пишущих: чат летит слишком быстро, и люди реже пишут. По собранным данным канал в 10 раз крупнее в среднем имеет долю пишущих примерно в <span id="mSize">2</span> раза ниже. Эта закономерность вычисляется заново при каждом обновлении, и каждый канал приводится к одному размеру (1000 зрителей) перед сравнением — иначе крупные стримеры выглядели бы «ботоводами» просто из-за размера.</p>
                     <p><strong class="text-white">2б. Устойчивость к выбросам.</strong> Берётся медиана по замерам, а не среднее, поэтому один странный замер (рейд, хост, перерыв) не сдвигает оценку.</p>
@@ -565,6 +565,9 @@
         // живые чаттеры в замере: все пишущие минус похожие на ботов (5-е поле, есть с v3)
         function chatOf(p) { return Math.max(0, p[2] - (p[4] || 0)); }
         // GitHub Pages даёт браузеру держать страницу до 10 минут. Сверяем версию и, если вышла новая, сразу перезагружаем.
+        // «✓ чисто» не значит ровно ноль ботов: по чату их не видно, но небольшая часть могла спрятаться за активным чатом
+        function cleanHiOf(c) { return Math.min(10, Math.max(5, Math.round((c && c.pm) || 8))); }
+        function cleanBotsOf(c) { return Math.round((c.avg || 0) * cleanHiOf(c) / 100); }
         let FAV = new Set(); try { FAV = new Set(JSON.parse(localStorage.getItem("bc_fav") || "[]")); } catch (e) {}
         let NOTES = {};
         fetch("notes.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : {}).then(j => { NOTES = j || {}; if (typeof renderOverview === "function" && channels.length) renderOverview(); }).catch(() => {});
@@ -576,7 +579,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221005020";
+        const BUILD = "20261221005239";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -752,7 +755,7 @@
             sel.innerHTML = opts.map(c => `<option value="${escH(c.name)}"${c.name === cur ? " selected" : ""}>${escH(c.name)} (AVG ${fmtCompact(c.avg)})</option>`).join("");
             const o = channels.find(c => c.name === cur); if (!o) { body.innerHTML = ""; return; }
             const wk = c => { const since = Date.now() / 1000 - 7 * 86400; const d = (c.dailyPct || []).filter(x => x[1] !== null && x[2] >= since); return d.length ? Math.round(d.reduce((a, x) => a + x[1], 0) / d.length) + "%" : "—"; };
-            const pc = c => c.tourOnly ? "турнир" : hasPct(c) ? (c.botPct === 0 ? "✓ чисто" : "~" + c.botPct + "%") : "мало данных";
+            const pc = c => c.tourOnly ? "турнир" : hasPct(c) ? (c.botPct === 0 ? `✓ чисто (0–${cleanHiOf(c)}%)` : "~" + c.botPct + "%") : "мало данных";
             const rows = [["AVG (30 дн.)", c => fmtNum(c.avg)], ["Пик", c => fmtNum(c.peak || 0)], ["Часов в эфире", c => c.hours ? c.hours.toFixed(1) : "—"],
                 ["Фолловеры", c => c.followers || "—"], ["Категория", c => escH(c.game || "—")], ["~Подозрительные", pc],
                 ["Живость чата", c => typeof c.chatScore === "number" ? c.chatScore + " / 100" : "—"], ["Среднее за 7 дней", wk]];
@@ -993,13 +996,14 @@
             const botsPct = knownAvg > 0 ? (totalBots / knownAvg * 100).toFixed(1) : null;
             const avgRisk = known.length > 0 ? (known.reduce((acc, c) => acc + c.botPct, 0) / known.length).toFixed(1) : null;
             const highRiskCount = known.filter(c => c.botPct >= 16).length;
+            const cleanExtra = known.filter(c => c.botPct === 0).reduce((a, c) => a + cleanBotsOf(c), 0);
 
             document.getElementById("kpiTotalAvg").textContent = "~" + fmtCompact(totalAvg);
             document.getElementById("kpiTotalCount").textContent = `${filtered.length} каналов в выборке`;
             const waitTxt = "ждём данные чата из data.json";
-            document.getElementById("kpiLive").textContent = known.length ? "~" + fmtCompact(totalLive) : "—";
+            document.getElementById("kpiLive").textContent = known.length ? `${fmtCompact(totalLive - cleanExtra)}–${fmtCompact(totalLive)}` : "—";
             document.getElementById("kpiLivePct").textContent = known.length ? `~${livePct}% от AVG · ${known.length} каналов с данными` : waitTxt;
-            document.getElementById("kpiBots").textContent = known.length ? "~" + fmtCompact(totalBots) : "—";
+            document.getElementById("kpiBots").textContent = known.length ? `${fmtCompact(totalBots)}–${fmtCompact(totalBots + cleanExtra)}` : "—";
             document.getElementById("kpiBotsPct").textContent = known.length ? `~${botsPct}% от AVG` : waitTxt;
             document.getElementById("kpiAvgRisk").textContent = known.length ? `${avgRisk}%` : "—";
             document.getElementById("kpiHighRiskCount").textContent = `${highRiskCount} ${highRiskCount === 1 ? "канал" : (highRiskCount >= 2 && highRiskCount <= 4 ? "канала" : "каналов")} с риском 16%+`;
@@ -1054,10 +1058,10 @@
                         <td class="hidden md:table-cell py-3.5 px-4">${typeof c.chatScore === "number" ? `<div class="flex items-center gap-2"><span class="font-bold text-white w-7 text-right">${c.chatScore}</span><span class="block w-16 h-1.5 rounded-full bg-twitch-border overflow-hidden"><span class="block h-full rounded-full" style="width:${c.chatScore}%;background:${c.chatScore >= 50 ? '#00e676' : (c.chatScore >= 20 ? '#f59e0b' : '#ff4b4b')}"></span></span></div>` : '<span class="text-twitch-muted">—</span>'}</td>
                         <td class="py-3.5 px-4">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${badgeClass}">
-                                ${hasPct(c) ? (c.botPct === 0 ? "✓ чисто" : `~${fmtCompact(c.bots)} · ${c.botPct}%`) : (c.restricted ? "чат ограничен" : c.tourOnly ? "турнир — не оцениваем" : (c.lowData ? "мало данных" : (c.lastStream ? "не стримил с " + new Date(c.lastStream).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) : "нет данных")))}
+                                ${hasPct(c) ? (c.botPct === 0 ? `✓ 0–${fmtCompact(cleanBotsOf(c))}` : `~${fmtCompact(c.bots)} · ${c.botPct}%`) : (c.restricted ? "чат ограничен" : c.tourOnly ? "турнир — не оцениваем" : (c.lowData ? "мало данных" : (c.lastStream ? "не стримил с " + new Date(c.lastStream).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) : "нет данных")))}
                             </span>
                         </td>
-                        <td class="hidden md:table-cell py-3.5 px-4 font-bold ${hasPct(c) ? 'text-twitch-green' : 'text-twitch-muted'}">${hasPct(c) ? '~' + fmtNum(c.live) : '—'}</td>
+                        <td class="hidden md:table-cell py-3.5 px-4 font-bold ${hasPct(c) ? 'text-twitch-green' : 'text-twitch-muted'}">${hasPct(c) ? (c.botPct === 0 ? `${fmtCompact(c.avg - cleanBotsOf(c))}–${fmtCompact(c.avg)}` : '~' + fmtNum(c.live)) : '—'}</td>
                     </tr>
                 `;
             }).join("");
@@ -1114,6 +1118,7 @@
             x.fillText(ch.tourOnly ? "турнир" : !has ? "мало данных" : pct === 0 ? "✓ чисто" : "~" + pct + "%", 60, 410);
             x.fillStyle = "#adadb8"; x.font = "600 32px Inter, system-ui, sans-serif";
             if (has && pct > 0) x.fillText("подозрительных зрителей (оценка по чату)", 60, 460);
+            if (has && pct === 0) x.fillText(`ботов по чату не видно · максимум ~${cleanHiOf(ch)}%`, 60, 460);
             const stats = [["AVG 30 дн.", fmtCompact(ch.avg)], ["Живость чата", typeof ch.chatScore === "number" ? ch.chatScore + "/100" : "—"], ["Фолловеры", String(ch.followers || "—")]];
             stats.forEach(([k, v], i) => { const X = 60 + i * 370; x.fillStyle = "#adadb8"; x.font = "600 24px Inter, system-ui, sans-serif"; x.fillText(k, X, 530); x.fillStyle = "#fff"; x.font = "800 40px Inter, system-ui, sans-serif"; x.fillText(v, X, 578); });
             x.fillStyle = "#6b6b76"; x.font = "600 22px Inter, system-ui, sans-serif";
@@ -1202,7 +1207,7 @@
             const chHas = hasPct(ch);
             const waitTxt = streamObj.restricted ? "чат ограничен" : !nPts ? "первый замер — в ближайшие 30 мин" : `мало замеров (${nPts} из 4)`;
             // «чисто» не значит ровно ноль: по чату ботов не видно, но небольшая часть могла спрятаться за активным чатом
-            const cleanHi = Math.min(10, Math.max(5, Math.round((ch && ch.pm) || 8)));
+            const cleanHi = cleanHiOf(ch);
             const isClean = sHas && streamObj.botPct === 0;
             const cleanBots = Math.round(streamObj.avg * cleanHi / 100);
             document.getElementById("stripAnomaly").textContent = isClean ? `✓ чисто · максимум ~${cleanHi}% (до ${fmtCompact(cleanBots)})` : sHas ? `~${streamObj.botPct}% (${fmtCompact(streamBots)})` : (chHas ? `${waitTxt} · по каналу ~${ch.botPct}%` : waitTxt);
