@@ -137,6 +137,20 @@
                 <div id="suspectList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
             </div>
 
+
+            <!-- Топ недели -->
+            <div id="weekBox" class="bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <h2 class="text-sm font-bold text-white">📅 Неделя: кто выделяется</h2>
+                    <span class="text-[10px] text-twitch-muted">среднее по дням за 7 дней · минимум 2 дня с данными</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div><p class="text-xs font-bold text-twitch-red mb-2">Самые подозрительные</p><div id="weekBad" class="space-y-1.5"></div></div>
+                    <div><p class="text-xs font-bold text-twitch-green mb-2">Самые живые чаты</p><div id="weekGood" class="space-y-1.5"></div></div>
+                </div>
+            </div>
+
+
             <!-- Фиолетовая полупрозрачная инфо-плашка -->
             <div class="bg-twitch-purple/10 border border-twitch-purple/30 rounded-2xl px-4 py-3.5 flex items-start gap-3">
                 <svg class="w-5 h-5 text-twitch-purple shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -285,19 +299,6 @@
                     <button id="allRows" class="flex-1 py-3 text-sm font-semibold text-white bg-twitch-purple/20 hover:bg-twitch-purple cursor-pointer"></button>
                 </div>
             </div>
-
-            <!-- Топ недели -->
-            <div id="weekBox" class="bg-twitch-surface border border-twitch-border rounded-2xl px-4 py-4" style="display:none">
-                <div class="flex items-center justify-between gap-3 mb-3">
-                    <h2 class="text-sm font-bold text-white">📅 Неделя: кто выделяется</h2>
-                    <span class="text-[10px] text-twitch-muted">среднее по дням за 7 дней · минимум 2 дня с данными</span>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div><p class="text-xs font-bold text-twitch-red mb-2">Самые подозрительные</p><div id="weekBad" class="space-y-1.5"></div></div>
-                    <div><p class="text-xs font-bold text-twitch-green mb-2">Самые живые чаты</p><div id="weekGood" class="space-y-1.5"></div></div>
-                </div>
-            </div>
-
 
             <!-- Растут и рейды -->
             <div id="growRaidWrap" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -575,7 +576,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221002747";
+        const BUILD = "20261221004635";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
