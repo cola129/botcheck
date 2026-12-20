@@ -486,6 +486,57 @@ def suspicious_chatters(h, per_chan):
     return out
 
 
+JUMPS_FOR_TG = {}
+TG_TOKEN = os.environ.get("TG_TOKEN", "").strip()
+TG_CHAT = os.environ.get("TG_CHAT", "").strip()
+SITE = "https://cola129.github.io/botcheck/"
+
+
+def tg_send(text):
+    if not (TG_TOKEN and TG_CHAT):
+        return False
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
+                          json={"chat_id": TG_CHAT, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}, timeout=20)
+        return r.ok
+    except Exception as e:
+        print("telegram: ошибка", e)
+        return False
+
+
+def tg_alerts(data, jumps):
+    """Шлёт в Telegram новые скачки онлайна без рейда и резкий рост фолловеров (каждое событие один раз)."""
+    if not (TG_TOKEN and TG_CHAT):
+        return
+    sent = data.setdefault("tg_sent", {})
+    now = int(time.time())
+    for k in [k for k, t in sent.items() if now - t > 14 * 86400]:
+        del sent[k]
+    msgs = []
+    for login, js in jumps.items():
+        for t, a, b in js:
+            key = f"j:{login}:{t}"
+            if key not in sent:
+                sent[key] = now
+                msgs.append(f"📈 <b>{login}</b>: онлайн {a:,} → {b:,} за пару минут без рейда\n{SITE}#{login}".replace(",", " "))
+    for login, ch in data.get("channels", {}).items():
+        h = ch.get("fol_hist") or []
+        if len(h) < 2:
+            continue
+        (t1, f1), (t2, f2) = h[-2], h[-1]
+        days = max(0.5, (t2 - t1) / 86400)
+        gain = (f2 - f1) / days
+        key = f"f:{login}:{t2}"
+        if gain >= max(5000, 0.05 * f1) and key not in sent and now - t2 < 3 * 3600:
+            sent[key] = now
+            msgs.append(f"👥 <b>{login}</b>: +{int(gain):,} фолловеров за сутки — похоже на фолловботов\n{SITE}#{login}".replace(",", " "))
+    for m in msgs[:15]:
+        tg_send(m)
+        time.sleep(1)
+    if msgs:
+        print("telegram: отправлено", min(len(msgs), 15))
+
+
 def main():
     data = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
     data.setdefault("channels", {})
@@ -500,6 +551,7 @@ def main():
     chat, restricted, bots, per_chan, samples, raids = count_chatters([s["user_login"] for s in streams], LISTEN_MIN, sampler)
     jumps = viewer_jumps(samples, raids)
     print("скачков онлайна без рейда:", sum(len(v) for v in jumps.values()), "| рейдов замечено:", sum(len(v) for v in raids.values()))
+    JUMPS_FOR_TG.update(jumps)
     try:
         sus = suspicious_chatters(h, per_chan)
     except Exception as e:
@@ -567,6 +619,10 @@ def main():
     data["v"] = 3
     data.setdefault("v3_since", now.isoformat())
     data.setdefault("v2_since", now.isoformat())
+    try:
+        tg_alerts(data, JUMPS_FOR_TG)
+    except Exception as e:
+        print("telegram: ошибка", e)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print("готово, каналов в базе:", len(data["channels"]),
