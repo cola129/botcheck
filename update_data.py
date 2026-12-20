@@ -276,7 +276,7 @@ def count_chatters(logins, minutes, sampler=None, every=120):
             if tags.get("subs-only") == "1" or tags.get("emote-only") == "1":
                 restricted[chan] = True
         elif cmd == "USERNOTICE" and tags.get("msg-id") == "raid":
-            try: raids[chan].append((time.time(), int(tags.get("msg-param-viewerCount", "0"))))
+            try: raids[chan].append((time.time(), int(tags.get("msg-param-viewerCount", "0")), (tags.get("msg-param-login") or "").lower()))
             except ValueError: pass
         elif cmd == "PRIVMSG" and ln.startswith(":") and "!" in ln:
             login = ln[1:ln.index("!")].lower()
@@ -362,7 +362,7 @@ def viewer_jumps(samples, raids):
             grow = v2 - v1
             if v1 <= 0 or grow < max(300, 0.25 * v1):
                 continue
-            raided = sum(n for t, n in raids.get(l, []) if t1 - 180 <= t <= t2)
+            raided = sum(r[1] for r in raids.get(l, []) if t1 - 180 <= r[0] <= t2)
             if raided >= grow * 0.5:
                 continue
             out.setdefault(l, []).append([int(t2), v1, v2])
@@ -552,6 +552,13 @@ def main():
     jumps = viewer_jumps(samples, raids)
     print("скачков онлайна без рейда:", sum(len(v) for v in jumps.values()), "| рейдов замечено:", sum(len(v) for v in raids.values()))
     JUMPS_FOR_TG.update(jumps)
+    # журнал рейдов за 7 дней: [время, кто рейдил, кого, зрителей]
+    rl = [r for r in data.get("raid_log", []) if r[0] > time.time() - 7 * 86400]
+    for to, lst in raids.items():
+        for t, n, frm in lst:
+            if frm and n >= 20:
+                rl.append([int(t), frm, to, n])
+    data["raid_log"] = rl[-400:]
     try:
         sus = suspicious_chatters(h, per_chan)
     except Exception as e:
