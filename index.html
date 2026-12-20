@@ -56,8 +56,8 @@
                         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                             Twitch <span class="text-twitch-purple neon-text-purple">BotCheck</span>
                         </h1>
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-twitch-purple/20 text-twitch-purple border border-twitch-purple/40">
-                            RU 200+
+                        <span id="ruBadge" title="Русскоязычных каналов в базе (у каждого был стрим от 200 зрителей)" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-twitch-purple/20 text-twitch-purple border border-twitch-purple/40">
+                            RU · 1K+ каналов
                         </span>
                     </div>
                     <p class="text-xs sm:text-sm text-twitch-muted mt-0.5">
@@ -572,7 +572,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221002448";
+        const BUILD = "20261221002649";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1691,6 +1691,8 @@
             document.getElementById("dataStatus").textContent = `LIVE · обновлено ${upd} · сбор ${Math.floor(days)} дн.`;
             populateSelect();
             fillCategories();
+            const rb = document.getElementById("ruBadge");
+            if (rb) rb.textContent = channels.length >= 1000 ? `RU · ${Math.floor(channels.length / 1000)}K+ каналов` : `RU · ${channels.length} каналов`;
             renderOverview();
             if (!document.getElementById("viewStream").classList.contains("hidden")) renderStreamView(selectedChannelName);
             openFromHash();
