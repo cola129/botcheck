@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221191650";
+        const BUILD = "20261221191938";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1228,57 +1228,46 @@
             document.getElementById("streamChart").style.display = streamObj.empty ? "none" : "";
             if (emptyNote) emptyNote.style.display = streamObj.empty ? "flex" : "none";
 
+            // 6 рядов — 6 ярких цветов одной насыщенности; квадратики в подсказке одинаковые
+            const C = { total: "#a970ff", live: "#34e08a", sus: "#ff5d5d", msgs: "#ffd23f", chat: "#40c4ff", chatBot: "#ff5fbf" };
+            const ORDER = ["Общий онлайн", "Оценка живых (среднее по стриму)", "Подозрительные (среднее по стриму)", "Сообщений за 16 мин ", "Пишут в чат (живые)", "Пишут, но похожи на ботов"];
+            const msgsArr = streamObj.msgs || [];
             streamChartInstance = new Chart(ctx, {
                 type: "line",
                 data: {
                     labels,
                     datasets: [
                         {
-                            label: "Общий онлайн",
-                            data: totalSeries,
-                            borderColor: "#9147ff",
-                            backgroundColor: "rgba(145, 71, 255, 0.12)",
-                            borderWidth: 2.5,
-                            fill: true,
-                            tension: 0.35,
+                            label: "Общий онлайн", data: totalSeries, borderColor: C.total, backgroundColor: "rgba(169, 112, 255, 0.12)",
+                            borderWidth: 2.5, fill: true, tension: 0.35,
                             pointRadius: labels.map((_, i) => markerMap.has(i) ? 6 : 3),
-                            pointBackgroundColor: labels.map((_, i) => markerMap.has(i) ? "#f59e0b" : "#9147ff"),
-                            pointBorderColor: labels.map((_, i) => markerMap.has(i) ? "#0e0e10" : "#9147ff"),
-                            pointBorderWidth: 2
+                            pointBackgroundColor: labels.map((_, i) => markerMap.has(i) ? "#f59e0b" : C.total),
+                            pointBorderColor: labels.map((_, i) => markerMap.has(i) ? "#0e0e10" : C.total), pointBorderWidth: 2
                         },
                         {
-                            label: "Оценка живых (среднее по стриму)",
-                            data: liveSeries,
-                            borderColor: "#00e676",
-                            borderWidth: 2.2,
-                            fill: false,
-                            tension: 0.35,
-                            pointRadius: 2.5,
-                            pointBackgroundColor: "#00e676"
+                            label: "Оценка живых (среднее по стриму)", data: liveSeries, borderColor: C.live, backgroundColor: C.live,
+                            borderWidth: 2.2, fill: false, tension: 0.35, pointRadius: 2.5, pointBackgroundColor: C.live
+                        },
+                        {
+                            label: "Подозрительные (среднее по стриму)", data: botsSeries, borderColor: C.sus, backgroundColor: C.sus,
+                            borderWidth: 2.2, borderDash: [6, 5], fill: false, tension: 0.35, pointRadius: 2.5, pointBackgroundColor: C.sus
+                        },
+                        {
+                            type: "line", label: "Сообщений за 16 мин", data: msgsArr, yAxisID: "y2",
+                            borderColor: C.msgs, backgroundColor: C.msgs, borderWidth: 2, tension: 0.3, spanGaps: true,
+                            pointRadius: 3, pointBackgroundColor: C.msgs, order: 1
+                        },
+                        {   // невидимый ряд только для подсказки: строка «Сообщений» со своим квадратиком, даже когда сообщений ещё не считали
+                            type: "line", label: "Сообщений за 16 мин ", data: labels.map(() => 0), yAxisID: "y2",
+                            borderColor: C.msgs, backgroundColor: C.msgs, showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
                         },
                         {
                             type: "bar", label: "Пишут в чат (живые)", data: streamObj.chat || [], yAxisID: "y2", stack: "chat",
-                            backgroundColor: "rgba(86, 196, 255, 0.55)", borderRadius: 3, maxBarThickness: 18, order: 5
+                            backgroundColor: "rgba(64, 196, 255, 0.6)", borderColor: C.chat, borderRadius: 3, maxBarThickness: 18, order: 5
                         },
                         {
                             type: "bar", label: "Пишут, но похожи на ботов", data: streamObj.chatBots || [], yAxisID: "y2", stack: "chat",
-                            backgroundColor: "rgba(255, 75, 75, 0.55)", borderRadius: 3, maxBarThickness: 18, order: 5
-                        },
-                        {
-                            type: "line", label: "Сообщений за 16 мин", data: streamObj.msgs || [], yAxisID: "y2",
-                            borderColor: "#ffd166", backgroundColor: "#ffd166", borderWidth: 2, tension: 0.3, spanGaps: true,
-                            pointRadius: 3, pointBackgroundColor: "#ffd166", order: 1
-                        },
-                        {
-                            label: "Подозрительные (среднее по стриму)",
-                            data: botsSeries,
-                            borderColor: "#ff4b4b",
-                            borderWidth: 2.2,
-                            borderDash: [6, 5],
-                            fill: false,
-                            tension: 0.35,
-                            pointRadius: 2.5,
-                            pointBackgroundColor: "#ff4b4b"
+                            backgroundColor: "rgba(255, 95, 191, 0.65)", borderColor: C.chatBot, borderRadius: 3, maxBarThickness: 18, order: 5
                         }
                     ]
                 },
@@ -1288,33 +1277,37 @@
                     interaction: { mode: "index", intersect: false },
                     plugins: {
                         legend: {
-                            labels: { color: "#efeff1", font: { family: "Inter", size: 12 } }
+                            labels: { color: "#efeff1", font: { family: "Inter", size: 12 }, boxWidth: 12, boxHeight: 12,
+                                filter: l => l.text !== "Сообщений за 16 мин " }
                         },
                         tooltip: {
                             backgroundColor: "#18181b",
                             borderColor: "#26262c",
                             borderWidth: 1,
                             titleColor: "#efeff1",
-                            bodyColor: "#adadb8",
+                            bodyColor: "#e6e6ea",
                             padding: 12,
-                            // строку про сообщения показываем прямо над «Пишут в чат (живые)»
-                            filter: it => it.dataset.label !== "Сообщений за 16 мин",
+                            boxWidth: 11, boxHeight: 11, boxPadding: 5, usePointStyle: false, multiKeyBackground: "transparent",
+                            // видимую жёлтую линию в подсказке заменяет невидимый ряд (он показывается и без данных)
+                            filter: it => it.dataset.label !== "Сообщений за 16 мин" && (it.raw != null || it.dataset.label === "Сообщений за 16 мин "),
+                            itemSort: (a, b) => ORDER.indexOf(a.dataset.label) - ORDER.indexOf(b.dataset.label),
                             callbacks: {
-                                // строка про сообщения идёт отдельной строкой над «Пишут в чат (живые)», а цветной квадратик остаётся у своей строки
-                                beforeLabel: it => {
-                                    if (it.dataset.label !== "Пишут в чат (живые)") return "";
-                                    const ms = (streamObj.msgs || [])[it.dataIndex];
-                                    return `🟨 Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)" : "ещё не считались (считаем с 21.12, 17:30)"}`;
+                                labelColor: it => { const col = it.dataset.borderColor && typeof it.dataset.borderColor === "string" ? it.dataset.borderColor : C.total;
+                                    return { borderColor: col, backgroundColor: col, borderWidth: 0, borderRadius: 2 }; },
+                                label: it => {
+                                    if (it.dataset.label === "Сообщений за 16 мин ") {
+                                        const ms = msgsArr[it.dataIndex];
+                                        return `Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)" : "ещё не считались (считаем с 21.12, 17:30)"}`;
+                                    }
+                                    return `${it.dataset.label}: ${fmtNum(it.raw)}`;
                                 },
-                                label: it => `${it.dataset.label}: ${fmtNum(it.raw)}`,
                                 afterBody: (items) => {
                                     const idx = items[0]?.dataIndex;
                                     const out = [];
-                                    const ppl = (streamObj.chat || [])[idx], bt = (streamObj.chatBots || [])[idx], ms = (streamObj.msgs || [])[idx];
+                                    const ppl = (streamObj.chat || [])[idx], bt = (streamObj.chatBots || [])[idx], ms = msgsArr[idx];
                                     if (ppl != null) out.push("", `💬 За 16 мин: ${fmtNum(ppl + (bt || 0))} людей писали` + (ms != null ? `, ${fmtNum(ms)} сообщений (~${fmtNum(Math.round(ms / 16))} в минуту)` : "") + (ms != null && ppl + (bt || 0) ? ` (~${(ms / (ppl + (bt || 0))).toFixed(1)} на человека)` : ""));
                                     if (idx !== undefined && markerMap.has(idx)) out.push("", "⚠ Метка: " + markerMap.get(idx));
                                     return out;
-
                                 }
                             }
                         }
@@ -1326,18 +1319,14 @@
                             grid: { color: "rgba(38, 38, 44, 0.6)" }
                         },
                         y: {
-                            ticks: {
-                                color: "#adadb8",
-                                font: { size: 11 },
-                                callback: v => fmtCompact(v)
-                            },
+                            ticks: { color: "#adadb8", font: { size: 11 }, callback: v => fmtCompact(v) },
                             grid: { color: "rgba(38, 38, 44, 0.6)" }
                         },
                         y2: {
                             position: "right", stacked: true, beginAtZero: true,
-                            suggestedMax: Math.max(10, ...(streamObj.chat || []).map((v, i) => (v || 0) + ((streamObj.chatBots || [])[i] || 0)), ...(streamObj.msgs || []).map(v => v || 0)) * 1.15,
-                            title: { display: true, text: "чат за 16 мин: люди / сообщения", color: "#56c4ff", font: { size: 11 } },
-                            ticks: { color: "#56c4ff", font: { size: 11 }, callback: v => fmtCompact(v) },
+                            suggestedMax: Math.max(10, ...(streamObj.chat || []).map((v, i) => (v || 0) + ((streamObj.chatBots || [])[i] || 0)), ...msgsArr.map(v => v || 0)) * 1.15,
+                            title: { display: true, text: "чат за 16 мин: люди / сообщения", color: C.chat, font: { size: 11 } },
+                            ticks: { color: C.chat, font: { size: 11 }, callback: v => fmtCompact(v) },
                             grid: { display: false }
                         }
                     }
