@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221173105";
+        const BUILD = "20261221173520";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1303,7 +1303,7 @@
                                     const idx = items[0]?.dataIndex;
                                     const out = [];
                                     const ppl = (streamObj.chat || [])[idx], bt = (streamObj.chatBots || [])[idx], ms = (streamObj.msgs || [])[idx];
-                                    if (ppl != null) out.push("", `💬 За 16 мин: ${fmtNum(ppl + (bt || 0))} людей писали` + (ms != null ? `, ${fmtNum(ms)} сообщений` : "") + (ms != null && ppl + (bt || 0) ? ` (~${(ms / (ppl + (bt || 0))).toFixed(1)} на человека)` : ""));
+                                    if (ppl != null) out.push("", `💬 За 16 мин: ${fmtNum(ppl + (bt || 0))} людей писали` + (ms != null ? `, ${fmtNum(ms)} сообщений (~${fmtNum(Math.round(ms / 16))} в минуту)` : "") + (ms != null && ppl + (bt || 0) ? ` (~${(ms / (ppl + (bt || 0))).toFixed(1)} на человека)` : ""));
                                     if (idx !== undefined && markerMap.has(idx)) out.push("", "⚠ Метка: " + markerMap.get(idx));
                                     return out;
 
