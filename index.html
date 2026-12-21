@@ -32,17 +32,11 @@
         ::-webkit-scrollbar-thumb { background: #26262c; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #3b3b44; }
         /* полоса «Сейчас в эфире»: видимый скроллбар и стрелки */
-        .live-scroll { scrollbar-width: thin; scrollbar-color: #9146ff #26262c; scroll-behavior: smooth; }
+        .live-scroll { scrollbar-width: thin; scrollbar-color: #ffffff #26262c; }
         .live-scroll::-webkit-scrollbar { height: 10px; }
         .live-scroll::-webkit-scrollbar-track { background: #26262c; border-radius: 6px; }
-        .live-scroll::-webkit-scrollbar-thumb { background: #9146ff; border-radius: 6px; }
-        .live-scroll::-webkit-scrollbar-thumb:hover { background: #a970ff; }
-        .live-arrow { position: absolute; top: calc(50% - 6px); transform: translateY(-50%); z-index: 5; width: 40px; height: 40px; border-radius: 999px;
-            background: rgba(145,70,255,.92); color: #fff; font-size: 26px; line-height: 36px; font-weight: 800; border: 2px solid #0e0e10;
-            box-shadow: 0 4px 16px rgba(0,0,0,.5); cursor: pointer; transition: opacity .15s, background .15s; }
-        .live-arrow:hover { background: #a970ff; }
-        .live-arrow.l { left: -8px; } .live-arrow.r { right: -8px; }
-        .live-arrow[disabled] { opacity: 0; pointer-events: none; }
+        .live-scroll::-webkit-scrollbar-thumb { background: #ffffff; border-radius: 6px; }
+        .live-scroll::-webkit-scrollbar-thumb:hover { background: #d9d9de; }
         @media (prefers-reduced-motion: reduce) { .live-scroll { scroll-behavior: auto; } }
     </style>
 </head>
@@ -138,11 +132,7 @@
                     <h2 class="text-sm font-bold text-white"><span class="text-twitch-green">●</span> Сейчас в эфире</h2>
                     <span id="liveNote" class="text-[10px] text-twitch-muted"></span>
                 </div>
-                <div class="relative">
-                    <button id="liveLeft" class="live-arrow l" aria-label="Прокрутить влево" title="Влево">‹</button>
-                    <div id="liveList" class="live-scroll flex gap-2 overflow-x-auto pb-2.5"></div>
-                    <button id="liveRight" class="live-arrow r" aria-label="Прокрутить вправо" title="Вправо">›</button>
-                </div>
+                <div id="liveList" class="live-scroll flex gap-2 overflow-x-auto pb-2.5"></div>
             </div>
 
             <!-- Подозрительные сейчас -->
@@ -585,23 +575,16 @@
         // «✓ чисто» не значит ровно ноль ботов: по чату их не видно, но небольшая часть могла спрятаться за активным чатом
         function cleanHiOf(c) { return Math.min(10, Math.max(5, Math.round((c && c.pm) || 8))); }
         function cleanBotsOf(c) { return Math.round((c.avg || 0) * cleanHiOf(c) / 100); }
-        // прокрутка полосы эфира: колесо мыши крутит вбок, стрелки листают на экран
+        // прокрутка полосы эфира: наводишь мышку на весь блок «Сейчас в эфире» — колесо листает каналы вбок
         function initLiveScroll() {
-            const list = document.getElementById("liveList"), L = document.getElementById("liveLeft"), R = document.getElementById("liveRight");
-            if (!list || list.dataset.init) return; list.dataset.init = "1";
-            const upd = () => { L.disabled = list.scrollLeft <= 4; R.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 4; };
-            list.addEventListener("scroll", upd, { passive: true });
-            addEventListener("resize", upd);
-            list.addEventListener("wheel", e => {
+            const box = document.getElementById("liveBox"), list = document.getElementById("liveList");
+            if (!box || !list || box.dataset.init) return; box.dataset.init = "1";
+            box.addEventListener("wheel", e => {
                 if (list.scrollWidth <= list.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
                 const atStart = list.scrollLeft <= 0 && e.deltaY < 0, atEnd = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1 && e.deltaY > 0;
                 if (atStart || atEnd) return;            // дошли до края — дальше колесо крутит страницу
-                e.preventDefault(); list.scrollBy({ left: e.deltaY * 2.5, behavior: "auto" });
+                e.preventDefault(); list.scrollLeft += e.deltaY * 2.5;
             }, { passive: false });
-            const step = () => Math.max(200, list.clientWidth * 0.8);
-            L.addEventListener("click", () => list.scrollBy({ left: -step() }));
-            R.addEventListener("click", () => list.scrollBy({ left: step() }));
-            list._upd = upd; setTimeout(upd, 50);
         }
         let FAV = new Set(); try { FAV = new Set(JSON.parse(localStorage.getItem("bc_fav") || "[]")); } catch (e) {}
         let NOTES = {};
@@ -614,7 +597,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221082040";
+        const BUILD = "20261221082322";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -916,7 +899,7 @@
                     ${tag}
                 </button>`;
             }).join("");
-            initLiveScroll(); if (list._upd) setTimeout(list._upd, 30);
+            initLiveScroll();
         }
 
         function renderPast(ch) {
