@@ -53,8 +53,12 @@ def token():
 
 
 def ru_streams(h):
-    out, cursor = [], None
-    while True:
+    """
+    Все RU-стримы от MIN_VIEWERS зрителей. Twitch отдаёт список не строго по убыванию зрителей,
+    поэтому идём дальше, пока подряд не встретятся две страницы целиком ниже порога (максимум 40 страниц).
+    """
+    out, seen, cursor, low_pages = [], set(), None, 0
+    for _ in range(40):
         p = {"language": "ru", "first": 100}
         if cursor:
             p["after"] = cursor
@@ -62,10 +66,15 @@ def ru_streams(h):
         r.raise_for_status()
         j = r.json()
         batch = j["data"]
-        out += [s for s in batch if s["viewer_count"] >= MIN_VIEWERS]
+        for s in batch:
+            if s["viewer_count"] >= MIN_VIEWERS and s["user_id"] not in seen:
+                seen.add(s["user_id"]); out.append(s)
+        low_pages = low_pages + 1 if batch and max(x["viewer_count"] for x in batch) < MIN_VIEWERS else 0
         cursor = j.get("pagination", {}).get("cursor")
-        if not cursor or not batch or batch[-1]["viewer_count"] < MIN_VIEWERS:
-            return out
+        if not cursor or not batch or low_pages >= 2:
+            break
+    out.sort(key=lambda s: -s["viewer_count"])
+    return out
 
 
 def followers(h, uid):
