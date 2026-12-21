@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221173520";
+        const BUILD = "20261221191223";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1267,8 +1267,7 @@
                         {
                             type: "line", label: "Сообщений за 16 мин", data: streamObj.msgs || [], yAxisID: "y2",
                             borderColor: "#ffd166", backgroundColor: "#ffd166", borderWidth: 2, tension: 0.3, spanGaps: true,
-                            pointRadius: 3, pointBackgroundColor: "#ffd166", order: 1,
-                            hidden: !(streamObj.msgs || []).some(v => v != null)
+                            pointRadius: 3, pointBackgroundColor: "#ffd166", order: 1
                         },
                         {
                             label: "Подозрительные (среднее по стриму)",
@@ -1298,7 +1297,15 @@
                             titleColor: "#efeff1",
                             bodyColor: "#adadb8",
                             padding: 12,
+                            // строку про сообщения показываем прямо над «Пишут в чат (живые)»
+                            filter: it => it.dataset.label !== "Сообщений за 16 мин",
                             callbacks: {
+                                label: it => {
+                                    const base = `${it.dataset.label}: ${fmtNum(it.raw)}`;
+                                    if (it.dataset.label !== "Пишут в чат (живые)") return base;
+                                    const ms = (streamObj.msgs || [])[it.dataIndex];
+                                    return [`Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)" : "ещё не считались (считаем с 21.12, 17:30)"}`, base];
+                                },
                                 afterBody: (items) => {
                                     const idx = items[0]?.dataIndex;
                                     const out = [];
