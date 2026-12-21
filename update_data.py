@@ -274,6 +274,10 @@ def count_chatters(logins, minutes, sampler=None, every=120):
         if chan not in users:
             return
         if cmd == "ROOMSTATE":
+            if chan not in joined:
+                joined.add(chan)
+                if counting[0]:
+                    since.setdefault(chan, time.time())
             if tags.get("subs-only") == "1" or tags.get("emote-only") == "1":
                 restricted[chan] = True
         elif cmd == "USERNOTICE" and tags.get("msg-id") == "raid":
@@ -305,9 +309,12 @@ def count_chatters(logins, minutes, sampler=None, every=120):
     pending = []                     # [сокет, каналы для JOIN, время следующего JOIN]
     reconn = [0]
     counting = [False]
+    joined = set()                   # чаты, куда Twitch действительно пустил (пришёл ROOMSTATE)
+    next_join = [0.0]                # общий темп входа на все подключения: Twitch ограничивает входы с одного адреса
 
     def mark_start(sl, t):
-        for l in sl: since[l] = t
+        for l in sl:
+            if l in joined: since[l] = t
     def mark_stop(sl, t):
         for l in sl:
             if l in since: listened[l] += t - since.pop(l)
@@ -319,6 +326,7 @@ def count_chatters(logins, minutes, sampler=None, every=120):
         try: dead.close()
         except OSError: pass
         mark_stop(sl, time.time())
+        for l in sl: joined.discard(l)
         pending[:] = [p for p in pending if p[0] is not dead]
         if reconn[0] >= 12 or not sl:
             return
@@ -333,12 +341,13 @@ def count_chatters(logins, minutes, sampler=None, every=120):
         now = time.time()
         for p in list(pending):
             c, rest, nxt = p
-            if now < nxt: continue
+            if now < nxt or now < next_join[0]: continue
             try:
                 c.sendall(f"JOIN #{rest.pop(0)}\r\n".encode())
             except OSError:
                 revive(c); continue
             p[2] = now + 0.55
+            next_join[0] = now + 0.52
             if not rest:
                 pending.remove(p)
                 if counting[0]: mark_start(sl_of.get(c, []), time.time())
@@ -365,9 +374,24 @@ def count_chatters(logins, minutes, sampler=None, every=120):
     # входим в чаты: каждое подключение — свой кусок каналов, ~20 входов за 10 секунд на подключение
     for c, sl in zip(socks, slices):
         pending.append([c, list(sl), time.time()])
-    t_join_end = time.time() + 0.6 * max(len(x) for x in slices) + 30
+    t_join_end = time.time() + 0.6 * len(logins) + 30
     while pending and time.time() < t_join_end:
         do_joins(); pump(0.05)
+    # кого Twitch не пустил с первого раза — пробуем ещё раз
+    t_w = time.time() + 4
+    while time.time() < t_w: pump(0.2)
+    miss = [l for l in logins if l not in joined]
+    if miss:
+        by_sock = {}
+        for c, sl in sl_of.items():
+            m = [l for l in sl if l not in joined]
+            if m: pending.append([c, m, time.time()])
+        t_join_end = time.time() + 0.6 * len(miss) + 15
+        while pending and time.time() < t_join_end:
+            do_joins(); pump(0.05)
+        t_w = time.time() + 4
+        while time.time() < t_w: pump(0.2)
+    print(f"зашли в чаты: {len(joined)} из {len(logins)}" + (f" (со второй попытки: {len(miss) - len([l for l in miss if l not in joined])})" if miss else ""))
     for l in users:                       # считаем только после того, как зашли во все чаты
         users[l].clear()
         bots_seen[l].clear()
