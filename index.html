@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221192633";
+        const BUILD = "20261221193010";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1209,7 +1209,7 @@
             const totalSeries = streamObj.total;
             const markerMap = new Map((streamObj.markers || []).map(m => [m.index, m.label]));
 
-            document.getElementById("chartTitle").textContent = `${streamObj.channel} — ${streamObj.title}`;
+            document.getElementById("chartTitle").textContent = `${streamObj.channel} — ${streamObj.title} · стрим ${streamObj.date}`;
             document.getElementById("chartBadge").textContent = streamObj.empty
                 ? "Нет данных"
                 : (streamObj.fromTracker ? "Реальный онлайн · замер раз в 30 мин" : "Добавлено вручную");
@@ -1315,7 +1315,7 @@
                                 label: it => {
                                     if (it.dataset.label === "Сообщений за 16 мин ") {
                                         const ms = msgsArr[it.dataIndex];
-                                        return `Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)" : "ещё не считались (считаем с 21.12, 17:30)"}`;
+                                        return `Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)" : "не считались — это замер до 21.12, 17:30, сообщения считаем с этого времени"}`;
                                     }
                                     if (it.dataset.label.endsWith(" ")) {
                                         const n = (streamObj.chat || []).filter(v => v != null).length;
