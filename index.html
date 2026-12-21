@@ -32,11 +32,16 @@
         ::-webkit-scrollbar-thumb { background: #26262c; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #3b3b44; }
         /* полоса «Сейчас в эфире»: видимый скроллбар и стрелки */
-        .live-scroll { scrollbar-width: thin; scrollbar-color: #ffffff #26262c; }
+        .live-scroll { scrollbar-width: thin; scrollbar-color: #9146ff #26262c; }
         .live-scroll::-webkit-scrollbar { height: 10px; }
         .live-scroll::-webkit-scrollbar-track { background: #26262c; border-radius: 6px; }
-        .live-scroll::-webkit-scrollbar-thumb { background: #ffffff; border-radius: 6px; }
-        .live-scroll::-webkit-scrollbar-thumb:hover { background: #d9d9de; }
+        .live-scroll::-webkit-scrollbar-thumb { background: #9146ff; border-radius: 6px; }
+        .live-scroll::-webkit-scrollbar-thumb:hover { background: #a970ff; }
+        /* маленькие стрелки на концах полосы */
+        .live-scroll::-webkit-scrollbar-button:single-button { display: block; width: 14px; height: 10px; background-color: #26262c; background-repeat: no-repeat; background-position: center; background-size: 10px; }
+        .live-scroll::-webkit-scrollbar-button:single-button:horizontal:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M6.5 2 3 5l3.5 3z' fill='%239146ff'/%3E%3C/svg%3E"); border-radius: 6px 0 0 6px; }
+        .live-scroll::-webkit-scrollbar-button:single-button:horizontal:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.5 2 7 5l-3.5 3z' fill='%239146ff'/%3E%3C/svg%3E"); border-radius: 0 6px 6px 0; }
+        .live-scroll::-webkit-scrollbar-button:single-button:hover { background-color: #3b3b44; }
         @media (prefers-reduced-motion: reduce) { .live-scroll { scroll-behavior: auto; } }
     </style>
 </head>
@@ -597,7 +602,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221083552";
+        const BUILD = "20261221083926";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
