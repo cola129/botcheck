@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221193010";
+        const BUILD = "20261222004120";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -840,7 +840,7 @@
                 return `<button onclick="openChannelStream('${x.name}')" class="shrink-0 text-left bg-twitch-bg border border-twitch-border hover:border-twitch-green/50 rounded-xl px-3 py-2 transition cursor-pointer" style="min-width:170px">
                     <div class="font-bold text-white text-sm truncate" style="max-width:190px">${x.name}</div>
                     <div class="text-[11px] text-twitch-muted truncate" style="max-width:190px">${x.game}</div>
-                    <div class="text-xs text-white mt-1"><span class="font-bold">${fmtNum(x.viewers)}</span> <span class="text-twitch-muted">зрит.</span> · <span class="font-bold">${x.restricted || x.broken ? "—" : fmtNum(x.chat)}</span> <span class="text-twitch-muted">${x.restricted ? "сабмод" : x.broken ? "замер сорвался" : "в чате"}</span></div>
+                    <div class="text-xs text-white mt-1"><span class="font-bold">${fmtNum(x.viewers)}</span> <span class="text-twitch-muted">зрит.</span> · <span class="font-bold">${x.restricted || x.broken ? "—" : fmtNum(x.chat)}</span> <span class="text-twitch-muted">${x.restricted ? "сабмод" : x.broken ? "замер сорвался" : x.chatT ? "в чате в " + new Date(x.chatT * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "в чате"}</span></div>
                     ${tag}
                 </button>`;
             }).join("");
@@ -1712,7 +1712,10 @@
             if (lastT && nowS - lastT < 3 * 3600) {
                 Object.entries(obj.channels).forEach(([login, ch]) => Object.values(ch.streams || {}).forEach(st => {
                     const p = (st.pts || []).find(q => q[0] === lastT);
-                    if (p) NOW_LIVE.push({ name: login.toUpperCase(), viewers: p[1], chat: chatOf(p), restricted: p[3] === 1, broken: p[3] === 2, game: st.game || "" });
+                    if (!p) return;
+                    // замер чата сорвался — берём последний удачный из этого же стрима и показываем его время
+                    const ok = p[3] === 2 ? (st.pts || []).filter(q => !q[3] && q[0] < lastT).pop() : null;
+                    NOW_LIVE.push({ name: login.toUpperCase(), viewers: p[1], chat: chatOf(ok || p), chatT: ok ? ok[0] : 0, restricted: p[3] === 1, broken: p[3] === 2 && !ok, game: st.game || "" });
                 }));
                 NOW_LIVE.sort((a, b) => b.viewers - a.viewers);
             }
