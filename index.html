@@ -597,7 +597,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221082322";
+        const BUILD = "20261221083552";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -887,7 +887,8 @@
             if (!NOW_LIVE.length) { box.style.display = "none"; return; }
             box.style.display = "";
             const ago = Math.max(1, Math.round((Date.now() / 1000 - NOW_T) / 60));
-            document.getElementById("liveNote").textContent = `${NOW_LIVE.length} каналов от 200 зрителей · замер ${ago} мин назад · клик — разбор`;
+            const agoTxt = ago >= 60 ? `${Math.floor(ago / 60)} ч ${ago % 60} мин назад (GitHub задержал обновление)` : `${ago} мин назад`;
+            document.getElementById("liveNote").textContent = `${NOW_LIVE.length} каналов от 200 зрителей · замер ${agoTxt} · клик — разбор`;
             const byName = {}; channels.forEach(c => { byName[c.name] = c; });
             list.innerHTML = NOW_LIVE.slice(0, 80).map(x => {
                 const c = byName[x.name] || {};
@@ -1701,7 +1702,8 @@
             let lastT = 0;
             Object.values(obj.channels).forEach(ch => Object.values(ch.streams || {}).forEach(st => (st.pts || []).forEach(p => { if (p[0] > lastT) lastT = p[0]; })));
             NOW_LIVE = [];
-            if (lastT && nowS - lastT < 3600) {
+            // GitHub иногда запускает обновление с опозданием на час и больше — блок не прячем до 3 часов, возраст замера видно в подписи
+            if (lastT && nowS - lastT < 3 * 3600) {
                 Object.entries(obj.channels).forEach(([login, ch]) => Object.values(ch.streams || {}).forEach(st => {
                     const p = (st.pts || []).find(q => q[0] === lastT);
                     if (p) NOW_LIVE.push({ name: login.toUpperCase(), viewers: p[1], chat: chatOf(p), restricted: p[3] === 1, broken: p[3] === 2, game: st.game || "" });
