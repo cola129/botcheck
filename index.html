@@ -357,7 +357,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                     <div>
                         <h2 id="chartTitle" class="text-base sm:text-lg font-bold text-white">Динамика онлайна за стрим</h2>
-                        <p id="chartSubtitle" class="text-xs text-twitch-muted mt-0.5">Онлайн по замерам трекера; живые и подозрительные — оценка по чату за весь стрим; столбики — сколько людей писало в чат на каждом замере</p>
+                        <p id="chartSubtitle" class="text-xs text-twitch-muted mt-0.5">Столбики — сколько людей писало в чат, жёлтая линия — сколько сообщений (за 16 мин на каждом замере)</p>
                     </div>
                     <button id="favBtn" onclick="toggleFav(selectedChannelName)" class="self-start sm:self-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-twitch-bg border border-twitch-border text-twitch-orange hover:text-white hover:border-twitch-purple transition cursor-pointer">☆ В избранное</button>
                     <button onclick="shareCard()" class="self-start sm:self-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-twitch-bg border border-twitch-border text-twitch-text hover:text-white hover:border-twitch-purple transition cursor-pointer">🖼 Картинка</button>
@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221172753";
+        const BUILD = "20261221173105";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1265,6 +1265,12 @@
                             backgroundColor: "rgba(255, 75, 75, 0.55)", borderRadius: 3, maxBarThickness: 18, order: 5
                         },
                         {
+                            type: "line", label: "Сообщений за 16 мин", data: streamObj.msgs || [], yAxisID: "y2",
+                            borderColor: "#ffd166", backgroundColor: "#ffd166", borderWidth: 2, tension: 0.3, spanGaps: true,
+                            pointRadius: 3, pointBackgroundColor: "#ffd166", order: 1,
+                            hidden: !(streamObj.msgs || []).some(v => v != null)
+                        },
+                        {
                             label: "Подозрительные (среднее по стриму)",
                             data: botsSeries,
                             borderColor: "#ff4b4b",
@@ -1295,10 +1301,12 @@
                             callbacks: {
                                 afterBody: (items) => {
                                     const idx = items[0]?.dataIndex;
-                                    if (idx !== undefined && markerMap.has(idx)) {
-                                        return ["", "⚠ Метка: " + markerMap.get(idx)];
-                                    }
-                                    return [];
+                                    const out = [];
+                                    const ppl = (streamObj.chat || [])[idx], bt = (streamObj.chatBots || [])[idx], ms = (streamObj.msgs || [])[idx];
+                                    if (ppl != null) out.push("", `💬 За 16 мин: ${fmtNum(ppl + (bt || 0))} людей писали` + (ms != null ? `, ${fmtNum(ms)} сообщений` : "") + (ms != null && ppl + (bt || 0) ? ` (~${(ms / (ppl + (bt || 0))).toFixed(1)} на человека)` : ""));
+                                    if (idx !== undefined && markerMap.has(idx)) out.push("", "⚠ Метка: " + markerMap.get(idx));
+                                    return out;
+
                                 }
                             }
                         }
@@ -1319,8 +1327,8 @@
                         },
                         y2: {
                             position: "right", stacked: true, beginAtZero: true,
-                            suggestedMax: Math.max(10, ...(streamObj.chat || []).map((v, i) => (v || 0) + ((streamObj.chatBots || [])[i] || 0))) * 3,
-                            title: { display: true, text: "пишут в чат (за 16 мин)", color: "#56c4ff", font: { size: 11 } },
+                            suggestedMax: Math.max(10, ...(streamObj.chat || []).map((v, i) => (v || 0) + ((streamObj.chatBots || [])[i] || 0)), ...(streamObj.msgs || []).map(v => v || 0)) * 1.15,
+                            title: { display: true, text: "чат за 16 мин: люди / сообщения", color: "#56c4ff", font: { size: 11 } },
                             ticks: { color: "#56c4ff", font: { size: 11 }, callback: v => fmtCompact(v) },
                             grid: { display: false }
                         }
@@ -1592,6 +1600,7 @@
                         // таймлайн чата: сколько разных людей написало за окно замера (сорванные и «только сабы» — пропуск)
                         chat: pts.map(p => p[3] ? null : chatOf(p)),
                         chatBots: pts.map(p => p[3] ? null : (p[4] || 0)),
+                        msgs: pts.map(p => p[3] || p[5] == null ? null : p[5]),
                         sus: st.sus || null, jumps: st.jumps || null,
                         markers: []
                     });
