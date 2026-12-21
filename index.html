@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261221191938";
+        const BUILD = "20261221192633";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1257,6 +1257,14 @@
                             borderColor: C.msgs, backgroundColor: C.msgs, borderWidth: 2, tension: 0.3, spanGaps: true,
                             pointRadius: 3, pointBackgroundColor: C.msgs, order: 1
                         },
+                        {   // невидимые ряды для подсказки: строка есть, даже когда оценки ещё нет
+                            label: "Оценка живых (среднее по стриму) ", data: labels.map(() => 0), borderColor: C.live, backgroundColor: C.live,
+                            showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
+                        },
+                        {
+                            label: "Подозрительные (среднее по стриму) ", data: labels.map(() => 0), borderColor: C.sus, backgroundColor: C.sus,
+                            showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
+                        },
                         {   // невидимый ряд только для подсказки: строка «Сообщений» со своим квадратиком, даже когда сообщений ещё не считали
                             type: "line", label: "Сообщений за 16 мин ", data: labels.map(() => 0), yAxisID: "y2",
                             borderColor: C.msgs, backgroundColor: C.msgs, showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
@@ -1278,7 +1286,11 @@
                     plugins: {
                         legend: {
                             labels: { color: "#efeff1", font: { family: "Inter", size: 12 }, boxWidth: 12, boxHeight: 12,
-                                filter: l => l.text !== "Сообщений за 16 мин " }
+                                // в легенде — сплошные квадраты ярких цветов, без пунктира и прозрачности
+                                generateLabels: chart => Chart.defaults.plugins.legend.labels.generateLabels(chart)
+                                    .filter(l => !chart.data.datasets[l.datasetIndex].label.endsWith(" "))
+                                    .map(l => { const ds = chart.data.datasets[l.datasetIndex]; const col = typeof ds.borderColor === "string" ? ds.borderColor : C.total;
+                                        return { ...l, fillStyle: col, strokeStyle: col, lineWidth: 0, lineDash: [], borderRadius: 2 }; }) }
                         },
                         tooltip: {
                             backgroundColor: "#18181b",
@@ -1289,8 +1301,14 @@
                             padding: 12,
                             boxWidth: 11, boxHeight: 11, boxPadding: 5, usePointStyle: false, multiKeyBackground: "transparent",
                             // видимую жёлтую линию в подсказке заменяет невидимый ряд (он показывается и без данных)
-                            filter: it => it.dataset.label !== "Сообщений за 16 мин" && (it.raw != null || it.dataset.label === "Сообщений за 16 мин "),
-                            itemSort: (a, b) => ORDER.indexOf(a.dataset.label) - ORDER.indexOf(b.dataset.label),
+                            filter: it => {
+                                const l = it.dataset.label;
+                                if (l === "Сообщений за 16 мин") return false;
+                                if (l === "Сообщений за 16 мин ") return true;
+                                if (l.endsWith(" ")) { const real = it.chart.data.datasets.find(d => d.label === l.trim()); return !real || real.data[it.dataIndex] == null; }
+                                return it.raw != null;
+                            },
+                            itemSort: (a, b) => ORDER.indexOf(a.dataset.label.trim() === "Сообщений за 16 мин" ? "Сообщений за 16 мин " : a.dataset.label.trim()) - ORDER.indexOf(b.dataset.label.trim() === "Сообщений за 16 мин" ? "Сообщений за 16 мин " : b.dataset.label.trim()),
                             callbacks: {
                                 labelColor: it => { const col = it.dataset.borderColor && typeof it.dataset.borderColor === "string" ? it.dataset.borderColor : C.total;
                                     return { borderColor: col, backgroundColor: col, borderWidth: 0, borderRadius: 2 }; },
@@ -1298,6 +1316,10 @@
                                     if (it.dataset.label === "Сообщений за 16 мин ") {
                                         const ms = msgsArr[it.dataIndex];
                                         return `Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)" : "ещё не считались (считаем с 21.12, 17:30)"}`;
+                                    }
+                                    if (it.dataset.label.endsWith(" ")) {
+                                        const n = (streamObj.chat || []).filter(v => v != null).length;
+                                        return `${it.dataset.label.trim().replace(" (среднее по стриму)", "")}: ещё нет — нужно 4 замера чата (сейчас ${n})`;
                                     }
                                     return `${it.dataset.label}: ${fmtNum(it.raw)}`;
                                 },
