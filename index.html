@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261222004120";
+        const BUILD = "20261222091944";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1215,7 +1215,8 @@
                 : (streamObj.fromTracker ? "Реальный онлайн · замер раз в 30 мин" : "Добавлено вручную");
 
             // Боты — одна оценка на весь стрим (по чату), поэтому линия просто пропорциональна онлайну
-            const botsSeries = sHas ? totalSeries.map(v => Math.round(v * streamObj.botPct / 100)) : [];
+            // у «чистого» стрима ботов по чату не видно, но до ~cleanHi% могло спрятаться — рисуем верхнюю границу (как в карточке «0–1.4K»)
+            const botsSeries = sHas ? totalSeries.map(v => Math.round(v * (isClean ? cleanHi : streamObj.botPct) / 100)) : [];
             const liveSeries = sHas ? totalSeries.map((v, i) => Math.max(0, v - botsSeries[i])) : [];
 
             drawHistory(ch);
@@ -1290,7 +1291,10 @@
                                 generateLabels: chart => Chart.defaults.plugins.legend.labels.generateLabels(chart)
                                     .filter(l => !chart.data.datasets[l.datasetIndex].label.endsWith(" "))
                                     .map(l => { const ds = chart.data.datasets[l.datasetIndex]; const col = typeof ds.borderColor === "string" ? ds.borderColor : C.total;
-                                        return { ...l, fillStyle: col, strokeStyle: col, lineWidth: 0, lineDash: [], borderRadius: 2 }; }) }
+                                        let text = l.text;
+                                        if (isClean && ds.label === "Оценка живых (среднее по стриму)") text = "Оценка живых (минимум)";
+                                        if (isClean && ds.label === "Подозрительные (среднее по стриму)") text = "Подозрительные (максимум)";
+                                        return { ...l, text, fillStyle: col, strokeStyle: col, lineWidth: 0, lineDash: [], borderRadius: 2 }; }) }
                         },
                         tooltip: {
                             backgroundColor: "#18181b",
@@ -1321,6 +1325,8 @@
                                         const n = (streamObj.chat || []).filter(v => v != null).length;
                                         return `${it.dataset.label.trim().replace(" (среднее по стриму)", "")}: ещё нет — нужно 4 замера чата (сейчас ${n})`;
                                     }
+                                    if (isClean && it.dataset.label === "Оценка живых (среднее по стриму)") return `Оценка живых: ${fmtNum(it.raw)}–${fmtNum(totalSeries[it.dataIndex])}`;
+                                    if (isClean && it.dataset.label === "Подозрительные (среднее по стриму)") return `Подозрительные: 0–${fmtNum(it.raw)} (по чату не видно, это максимум)`;
                                     return `${it.dataset.label}: ${fmtNum(it.raw)}`;
                                 },
                                 afterBody: (items) => {
