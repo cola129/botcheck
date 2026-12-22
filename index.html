@@ -556,7 +556,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261222094351";
+        const BUILD = "20261222095005";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1315,9 +1315,10 @@
                             labels: { color: "#efeff1", font: { family: "Inter", size: 12 }, boxWidth: 12, boxHeight: 12,
                                 // в легенде — сплошные квадраты ярких цветов, без пунктира и прозрачности
                                 generateLabels: chart => Chart.defaults.plugins.legend.labels.generateLabels(chart)
-                                    .filter(l => !chart.data.datasets[l.datasetIndex].label.endsWith(" "))
+                                    .filter(l => { const lb = chart.data.datasets[l.datasetIndex].label; return !lb.endsWith(" ") || lb === "Сообщений на человека " || lb === "Активность по минутам "; })
+                                    .sort((x, y) => (chart.data.datasets[x.datasetIndex].label.endsWith(" ") ? 1 : 0) - (chart.data.datasets[y.datasetIndex].label.endsWith(" ") ? 1 : 0))
                                     .map(l => { const ds = chart.data.datasets[l.datasetIndex]; const col = typeof ds.borderColor === "string" ? ds.borderColor : C.total;
-                                        let text = l.text;
+                                        let text = l.text.trim();
                                         if (isClean && ds.label === "Оценка живых (среднее по стриму)") text = "Оценка живых (минимум)";
                                         if (isClean && ds.label === "Подозрительные (среднее по стриму)") text = "Подозрительные (максимум)";
                                         return { ...l, text, fillStyle: col, strokeStyle: col, lineWidth: 0, lineDash: [], borderRadius: 2 }; }) }
