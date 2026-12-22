@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261222092752";
+        const BUILD = "20261222093156";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1230,8 +1230,8 @@
             if (emptyNote) emptyNote.style.display = streamObj.empty ? "flex" : "none";
 
             // 6 рядов — 6 ярких цветов одной насыщенности; квадратики в подсказке одинаковые
-            const C = { total: "#a970ff", live: "#34e08a", sus: "#ff5d5d", msgs: "#ffd23f", chat: "#40c4ff", chatBot: "#ff5fbf" };
-            const ORDER = ["Общий онлайн", "Оценка живых (среднее по стриму)", "Подозрительные (среднее по стриму)", "Сообщений за 16 мин ", "Пишут в чат (живые)", "Пишут, но похожи на ботов"];
+            const C = { total: "#a970ff", live: "#34e08a", sus: "#ff5d5d", msgs: "#ffd23f", chat: "#40c4ff", chatBot: "#ff5fbf", perUser: "#ff9a3c", perMin: "#2fe3c5" };
+            const ORDER = ["Общий онлайн", "Оценка живых (среднее по стриму)", "Подозрительные (среднее по стриму)", "Сообщений за 16 мин ", "Пишут в чат (живые)", "Пишут, но похожи на ботов", "Сообщений на человека ", "Активность по минутам "];
             const msgsArr = streamObj.msgs || [];
             streamChartInstance = new Chart(ctx, {
                 type: "line",
@@ -1269,6 +1269,14 @@
                         {   // невидимый ряд только для подсказки: строка «Сообщений» со своим квадратиком, даже когда сообщений ещё не считали
                             type: "line", label: "Сообщений за 16 мин ", data: labels.map(() => 0), yAxisID: "y2",
                             borderColor: C.msgs, backgroundColor: C.msgs, showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
+                        },
+                        {   // ещё две строки подсказки со своими квадратиками
+                            type: "line", label: "Сообщений на человека ", data: labels.map(() => 0), yAxisID: "y2",
+                            borderColor: C.perUser, backgroundColor: C.perUser, showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
+                        },
+                        {
+                            type: "line", label: "Активность по минутам ", data: labels.map(() => 0), yAxisID: "y2",
+                            borderColor: C.perMin, backgroundColor: C.perMin, showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
                         },
                         {
                             type: "bar", label: "Пишут в чат (живые)", data: streamObj.chat || [], yAxisID: "y2", stack: "chat",
@@ -1308,11 +1316,11 @@
                             filter: it => {
                                 const l = it.dataset.label;
                                 if (l === "Сообщений за 16 мин") return false;
-                                if (l === "Сообщений за 16 мин ") return true;
+                                if (l === "Сообщений за 16 мин " || l === "Сообщений на человека " || l === "Активность по минутам ") return true;
                                 if (l.endsWith(" ")) { const real = it.chart.data.datasets.find(d => d.label === l.trim()); return !real || real.data[it.dataIndex] == null; }
                                 return it.raw != null;
                             },
-                            itemSort: (a, b) => ORDER.indexOf(a.dataset.label.trim() === "Сообщений за 16 мин" ? "Сообщений за 16 мин " : a.dataset.label.trim()) - ORDER.indexOf(b.dataset.label.trim() === "Сообщений за 16 мин" ? "Сообщений за 16 мин " : b.dataset.label.trim()),
+                            itemSort: (a, b) => { const k = l => ORDER.includes(l) ? ORDER.indexOf(l) : ORDER.includes(l.trim()) ? ORDER.indexOf(l.trim()) : ORDER.indexOf(l.trim() + " "); return k(a.dataset.label) - k(b.dataset.label); },
                             callbacks: {
                                 labelColor: it => { const col = it.dataset.borderColor && typeof it.dataset.borderColor === "string" ? it.dataset.borderColor : C.total;
                                     return { borderColor: col, backgroundColor: col, borderWidth: 0, borderRadius: 2 }; },
@@ -1320,6 +1328,16 @@
                                     if (it.dataset.label === "Сообщений за 16 мин ") {
                                         const ms = msgsArr[it.dataIndex];
                                         return `Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)" : "не считались — это замер до 21.12, 17:30, сообщения считаем с этого времени"}`;
+                                    }
+                                    if (it.dataset.label === "Сообщений на человека " || it.dataset.label === "Активность по минутам ") {
+                                        const i = it.dataIndex, ppl = (streamObj.chat || [])[i], bt = (streamObj.chatBots || [])[i], ms = msgsArr[i];
+                                        const all = ppl != null ? ppl + (bt || 0) : null;
+                                        if (it.dataset.label === "Сообщений на человека ")
+                                            return `Сообщений на человека: ${ms != null && all ? (ms / all).toFixed(1) + (ms / all <= 1.15 && all >= 80 ? " ⚠ подозрительно ровно — живой чат пишет 2–4" : "") : (ms != null ? "—" : "не считались")}`;
+                                        const pm = (streamObj.permin || [])[i];
+                                        if (!pm) return `Активность по минутам: ${ms != null ? "считаем с 22.12, 09:30" : "не считалась"}`;
+                                        const mx = Math.max(1, ...pm), bars = "▁▂▃▄▅▆▇█";
+                                        return `Активность по минутам: ${pm.map(v => bars[Math.min(7, Math.floor(v / mx * 7.99))]).join("")} (пик ${fmtNum(mx)} в мин)`;
                                     }
                                     if (it.dataset.label.endsWith(" ")) {
                                         const n = (streamObj.chat || []).filter(v => v != null).length;
@@ -1334,12 +1352,6 @@
                                     const out = [];
                                     const ppl = (streamObj.chat || [])[idx], bt = (streamObj.chatBots || [])[idx], ms = msgsArr[idx];
                                     const all = ppl != null ? ppl + (bt || 0) : null;
-                                    // под «Пишут, но похожи на ботов»: сообщений на человека и активность по минутам
-                                    out.push(`      Сообщений на человека: ${ms != null && all ? (ms / all).toFixed(1) + (ms / all <= 1.15 && all >= 80 ? " ⚠ подозрительно ровно — живой чат пишет 2–4" : "") : "—"}`);
-                                    const pm = (streamObj.permin || [])[idx];
-                                    if (pm) { const mx = Math.max(1, ...pm), bars = "▁▂▃▄▅▆▇█";
-                                        out.push(`      Активность по минутам: ${pm.map(v => bars[Math.min(7, Math.floor(v / mx * 7.99))]).join("")} (пик ${fmtNum(mx)} в мин)`); }
-                                    else out.push(`      Активность по минутам: ${ms != null ? "—" : "не считалась"}`);
                                     if (all != null) out.push("", `💬 За 16 мин: ${fmtNum(all)} людей написали` + (ms != null ? `, ${fmtNum(ms)} сообщений (~${fmtNum(Math.round(ms / 16))} в минуту)` : ""));
                                     if (idx !== undefined && markerMap.has(idx)) out.push("", "⚠ Метка: " + markerMap.get(idx));
                                     return out;
