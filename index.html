@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261222093156";
+        const BUILD = "20261222093632";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -868,7 +868,9 @@
                 const d = new Date(x.start);
                 const hc = hl[x.id];
                 let pc = "—";
-                if (hc && V > 0) {
+                // трансляции матчей и турниров смотрят через встраивания на других сайтах — такие стримы не оцениваем
+                if (TOUR_RE.test(x.title || "") || /\b(major|dreamleague|pgl|esl|blast|iem)\b/i.test(x.title || "")) pc = '<span class="text-twitch-muted">турнир — не оцениваем</span>';
+                else if (hc && V > 0) {
                     const adjR = (hc.win / V) / Math.pow(V / 1000, EST.slope);
                     const p = EST.pctOf(adjR, nf.v);
                     if (p !== null) pc = `<span class="font-bold ${p === 0 ? 'text-twitch-green' : (p < 35 ? 'text-twitch-orange' : 'text-twitch-red')}">${p === 0 ? "✓ чисто" : "~" + p + "%"}</span>`;
