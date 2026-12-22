@@ -254,6 +254,9 @@ def count_chatters(logins, minutes, sampler=None, every=120):
     users = {l: {} for l in logins}
     raids = {l: [] for l in logins}            # [(время, зрителей_в_рейде)]
     msgs = {l: 0 for l in logins}              # сколько сообщений написали люди (без чат-ботов) за окно
+    nmin = max(1, int(round(minutes)))
+    per_min = {l: [0] * nmin for l in logins}  # сообщений по минутам окна
+    t0_ref = [0.0]
     samples = {l: [] for l in logins}          # [(время, онлайн)] каждые `every` секунд
     restricted = {l: False for l in logins}
     bots_seen = {l: set() for l in logins}
@@ -298,6 +301,9 @@ def count_chatters(logins, minutes, sampler=None, every=120):
                 bots_seen[chan].add(login)
                 return
             msgs[chan] += 1
+            if counting[0]:
+                mi = int((time.time() - t0_ref[0]) // 60)
+                if 0 <= mi < nmin: per_min[chan][mi] += 1
             u = users[chan].get(login)
             if u is None:
                 b = tags.get("badges", "")
@@ -408,6 +414,7 @@ def count_chatters(logins, minutes, sampler=None, every=120):
         msgs[l] = 0
     counting[0] = True
     t_start = time.time()
+    t0_ref[0] = t_start
     for c in socks:
         if not any(p[0] is c for p in pending):
             mark_start(sl_of.get(c, []), t_start)
@@ -440,7 +447,7 @@ def count_chatters(logins, minutes, sampler=None, every=120):
     bad = {l for l in logins if listened[l] < 0.75 * planned}
     print(f"переподключений: {reconn[0]} | каналов с неполным замером (не используем): {len(bad)}")
     return ({l: len(u) for l, u in users.items()}, restricted,
-            {l: sorted(b) for l, b in bots_seen.items() if b}, users, samples, raids, bad, msgs)
+            {l: sorted(b) for l, b in bots_seen.items() if b}, users, samples, raids, bad, msgs, per_min)
 
 
 def viewer_jumps(samples, raids):
@@ -669,7 +676,7 @@ def main():
         return
     t0 = int(time.time())
     sampler = lambda: {x["user_login"]: x["viewer_count"] for x in ru_streams(h)}
-    chat, restricted, bots, per_chan, samples, raids, bad_listen, msg_count = count_chatters([s["user_login"] for s in streams], LISTEN_MIN, sampler)
+    chat, restricted, bots, per_chan, samples, raids, bad_listen, msg_count, msg_min = count_chatters([s["user_login"] for s in streams], LISTEN_MIN, sampler)
     jumps = viewer_jumps(samples, raids)
     print("скачков онлайна без рейда:", sum(len(v) for v in jumps.values()), "| рейдов замечено:", sum(len(v) for v in raids.values()))
     JUMPS_FOR_TG.update(jumps)
@@ -704,7 +711,8 @@ def main():
         # p[3]: 1 — чат «только сабы/эмоуты», 2 — замер сорвался (обрыв подключения), такие не участвуют в оценке
         flag = 2 if login in bad_listen else (1 if restricted.get(login) else 0)
         # [время, онлайн, людей в чате, флаг, похожих на ботов, сообщений за окно]
-        st["pts"].append([t0, viewers, chat.get(login, 0), flag, sr.get("n", 0), msg_count.get(login, 0)])
+        # [..., сообщений по минутам окна] — подробности держим только за последние сутки (см. ниже), чтобы файл не разрастался
+        st["pts"].append([t0, viewers, chat.get(login, 0), flag, sr.get("n", 0), msg_count.get(login, 0), msg_min.get(login, [])])
         if sr and chat.get(login):
             agg = st.setdefault("sus", {"chat": 0, "n": 0})
             agg["chat"] += chat.get(login, 0)
@@ -751,6 +759,12 @@ def main():
     data.setdefault("v3_since", now.isoformat())
     data.setdefault("v2_since", now.isoformat())
     drop_broken_runs(data)
+    cut = time.time() - 86400
+    for c in data.get("channels", {}).values():
+        for st in c.get("streams", {}).values():
+            for p in st.get("pts", []):
+                if len(p) > 6 and p[0] < cut:
+                    del p[6:]
     try:
         tg_alerts(data, JUMPS_FOR_TG)
     except Exception as e:

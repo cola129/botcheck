@@ -259,7 +259,7 @@
                     <p><strong class="text-white">3. Как получается процент.</strong> Если у канала пишет 2% зрителей, а норма его категории 3%, его чат на ⅓ тише обычного → оценка ~33% подозрительных. Если пишет столько же или больше нормы — 0%.</p>
                     <p><strong class="text-white">4. Что отбрасывается.</strong> Чат-боты (Nightbot, StreamElements, Moobot и всё, что оканчивается на «bot») не считаются людьми. <strong class="text-white">Боты, которые пишут как зрители</strong>, тоже не считаются: аккаунты, которые одновременно сидят во многих чатах, пишут по таймеру, рассылают один и тот же текст по разным каналам, ходят «фермой», только что созданы или с пустым профилем. Аккаунт отбрасывается, только если у него сразу несколько признаков и среди них есть подозрительное поведение, — чтобы не задеть живых новичков. Ещё каждые 2 минуты проверяется онлайн: резкий рост зрителей без рейда (рейды видны в чате) отмечается в разборе стрима — так обычно подключают ботов-зрителей. Сабов, VIP и модеров не трогаем никогда. Если в чате включён режим «только сабы» или «только эмоуты», такой замер не участвует в оценке — там молчат честные зрители, и вывод был бы неверным. Если Twitch оборвал подключение к чату и замер получился неполным, он тоже выбрасывается (сайт сам переподключается).</p>
                     <p><strong class="text-white">5. Когда показываем процент.</strong> Только когда замеров 4 или больше и они стабильны от раза к разу. Пока данных мало — стоит «мало данных».</p>
-                    <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: «умных» ботов со старых аккаунтов, которые пишут осмысленно и только в одном чате. Турниры и ивенты (по названию стрима) не оцениваются вовсе. Отдельно отмечаем 📈 резкий скачок онлайна без рейда и 👥 резкий рост фолловеров за сутки — это не входит в процент, но выводит канал в «Подозрительные сейчас». Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
+                    <p><strong class="text-white">6. Где метод ошибается.</strong> Завышает: турниры и ивенты (зрители смотрят через встраивания на других сайтах), фоновые стримы (музыка, подкасты), просмотр с ТВ. Не видит: «умных» ботов со старых аккаунтов, которые пишут осмысленно и только в одном чате. Турниры и ивенты (по названию стрима) не оцениваются вовсе. Отдельно отмечаем 📈 резкий скачок онлайна без рейда, 👥 резкий рост фолловеров за сутки и 🤖 странный чат, где почти каждый пишет ровно по 1 сообщению (живой чат пишет 2–4) — это не входит в процент, но выводит канал в «Подозрительные сейчас». Поэтому одна цифра — не доказательство накрутки. Сигнал — когда канал <em>стабильно</em> сильно тише своей категории.</p>
                 </div>
             </details>
 
@@ -541,7 +541,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261222091944";
+        const BUILD = "20261222092752";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -930,8 +930,8 @@
         let suspLimit = 6;
         function renderSuspects() {
             const box = document.getElementById("suspectList"); if (!box) return;
-            const list = channels.filter(c => (hasPct(c) && c.botPct >= 40) || c.jumpRecent || c.folJumpRecent)
-                .sort((a, b) => ((b.botPct || 0) + (b.jumpRecent ? 30 : 0) + (b.folJumpRecent ? 20 : 0)) - ((a.botPct || 0) + (a.jumpRecent ? 30 : 0) + (a.folJumpRecent ? 20 : 0)) || (b.avg - a.avg));
+            const list = channels.filter(c => (hasPct(c) && c.botPct >= 40) || c.jumpRecent || c.folJumpRecent || c.oneMsg)
+                .sort((a, b) => ((b.botPct || 0) + (b.jumpRecent ? 30 : 0) + (b.folJumpRecent ? 20 : 0) + (b.oneMsg ? 25 : 0)) - ((a.botPct || 0) + (a.jumpRecent ? 30 : 0) + (a.folJumpRecent ? 20 : 0) + (a.oneMsg ? 25 : 0)) || (b.avg - a.avg));
             const mb = document.getElementById("suspectMore");
             if (mb) { mb.classList.toggle("hidden", list.length <= suspLimit); mb.textContent = suspLimit >= list.length ? "" : `Показать ещё ${list.length - suspLimit} →`; }
             box.innerHTML = list.length ? list.slice(0, suspLimit).map(c => `
@@ -940,7 +940,7 @@
                         <span class="font-bold text-white text-sm truncate">${c.name}</span>
                         <span class="text-xs font-bold px-2 py-0.5 rounded-lg border bg-twitch-red/15 text-twitch-red border-twitch-red/30 whitespace-nowrap">${hasPct(c) ? c.botPct + "%" : "!"}</span>
                     </div>
-                    ${c.restreamOf ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">похоже на рестрим ${c.restreamOf}</div>` : ""}${c.jumpRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">📈 резкий скачок онлайна без рейда</div>` : ""}${c.folJumpRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">👥 +${fmtCompact(c.folJump.gain)} фолловеров за сутки</div>` : ""}<div class="text-[11px] text-twitch-muted mt-1">онлайн ${fmtNum(c.avg)} · живых ~${fmtNum(c.live)}${c.followers && c.followers !== "—" ? " · фолловеров " + c.followers : ""}</div>
+                    ${c.restreamOf ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">похоже на рестрим ${c.restreamOf}</div>` : ""}${c.jumpRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">📈 резкий скачок онлайна без рейда</div>` : ""}${c.folJumpRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">👥 +${fmtCompact(c.folJump.gain)} фолловеров за сутки</div>` : ""}${c.oneMsg ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">💬 странный чат: по 1 сообщению на человека</div>` : ""}<div class="text-[11px] text-twitch-muted mt-1">онлайн ${fmtNum(c.avg)} · живых ~${fmtNum(c.live)}${c.followers && c.followers !== "—" ? " · фолловеров " + c.followers : ""}</div>
                 </button>`).join("")
                 : `<span class="text-xs text-twitch-muted">Сейчас подозрительных каналов нет — у всех, по кому хватает данных, чат в пределах нормы.</span>`;
         }
@@ -1029,7 +1029,7 @@
                 return `
                     <tr onclick="openChannelStream('${c.name}')" class="hover:bg-twitch-surfaceHover transition cursor-pointer group">
                         <td class="py-3.5 px-4 text-twitch-muted font-semibold">${c.rank}</td>
-                        <td class="py-3.5 px-4 font-bold text-white group-hover:text-twitch-purple transition"><button onclick="event.stopPropagation();toggleFav('${c.name}')" class="mr-1.5 align-middle ${FAV.has(c.name) ? 'text-twitch-orange' : 'text-twitch-muted/50 hover:text-twitch-orange'} cursor-pointer" title="${FAV.has(c.name) ? 'Убрать из избранного' : 'В избранное'}" aria-label="Избранное">${FAV.has(c.name) ? '★' : '☆'}</button>${c.name}${noteOf(c.name) ? ` <span class="ml-1 text-[11px] align-middle" title="Стример объяснил: ${escH(noteOf(c.name))}">💬</span>` : ""}${c.restreamOf ? ` <span class="ml-1 text-[10px] font-bold text-twitch-orange align-middle" title="Ник похож на ${c.restreamOf} + цифры — вероятно, чужой рестрим">рестрим ${c.restreamOf}?</span>` : ""}${c.jumpRecent ? ' <span class="ml-1 text-[11px] align-middle" title="Резкий скачок онлайна без рейда за последние сутки">📈</span>' : ""}${c.folJumpRecent ? ` <span class="ml-1 text-[11px] align-middle" title="+${fmtCompact(c.folJump.gain)} фолловеров за сутки — похоже на фолловботов">👥</span>` : ""}${c.src === "live" ? ' <span class="ml-1 text-[10px] font-bold text-twitch-green align-middle">●<span class="lt"> LIVE</span></span>' : ""}</td>
+                        <td class="py-3.5 px-4 font-bold text-white group-hover:text-twitch-purple transition"><button onclick="event.stopPropagation();toggleFav('${c.name}')" class="mr-1.5 align-middle ${FAV.has(c.name) ? 'text-twitch-orange' : 'text-twitch-muted/50 hover:text-twitch-orange'} cursor-pointer" title="${FAV.has(c.name) ? 'Убрать из избранного' : 'В избранное'}" aria-label="Избранное">${FAV.has(c.name) ? '★' : '☆'}</button>${c.name}${noteOf(c.name) ? ` <span class="ml-1 text-[11px] align-middle" title="Стример объяснил: ${escH(noteOf(c.name))}">💬</span>` : ""}${c.restreamOf ? ` <span class="ml-1 text-[10px] font-bold text-twitch-orange align-middle" title="Ник похож на ${c.restreamOf} + цифры — вероятно, чужой рестрим">рестрим ${c.restreamOf}?</span>` : ""}${c.jumpRecent ? ' <span class="ml-1 text-[11px] align-middle" title="Резкий скачок онлайна без рейда за последние сутки">📈</span>' : ""}${c.folJumpRecent ? ` <span class="ml-1 text-[11px] align-middle" title="+${fmtCompact(c.folJump.gain)} фолловеров за сутки — похоже на фолловботов">👥</span>` : ""}${c.oneMsg ? ' <span class="ml-1 text-[11px] align-middle" title="Странный чат: почти ровно по 1 сообщению на человека — живой чат пишет 2–4">🤖</span>' : ""}${c.src === "live" ? ' <span class="ml-1 text-[10px] font-bold text-twitch-green align-middle">●<span class="lt"> LIVE</span></span>' : ""}</td>
                         <td class="py-3.5 px-4 font-semibold text-white">${fmtNum(c.avg)}</td>
                         <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted">${c.hours.toFixed(1)}h${c.streams30 ? `<div class="text-[10px] text-twitch-muted">${c.streams30} стрим${c.streams30 % 10 === 1 && c.streams30 % 100 !== 11 ? "" : (c.streams30 % 10 >= 2 && c.streams30 % 10 <= 4 && (c.streams30 % 100 < 10 || c.streams30 % 100 >= 20) ? "а" : "ов")}</div>` : ""}</td>
                         <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted font-medium">${fmtNum(c.peak)}</td>
@@ -1333,7 +1333,14 @@
                                     const idx = items[0]?.dataIndex;
                                     const out = [];
                                     const ppl = (streamObj.chat || [])[idx], bt = (streamObj.chatBots || [])[idx], ms = msgsArr[idx];
-                                    if (ppl != null) out.push("", `💬 За 16 мин: ${fmtNum(ppl + (bt || 0))} людей писали` + (ms != null ? `, ${fmtNum(ms)} сообщений (~${fmtNum(Math.round(ms / 16))} в минуту)` : "") + (ms != null && ppl + (bt || 0) ? ` (~${(ms / (ppl + (bt || 0))).toFixed(1)} на человека)` : ""));
+                                    const all = ppl != null ? ppl + (bt || 0) : null;
+                                    // под «Пишут, но похожи на ботов»: сообщений на человека и активность по минутам
+                                    out.push(`      Сообщений на человека: ${ms != null && all ? (ms / all).toFixed(1) + (ms / all <= 1.15 && all >= 80 ? " ⚠ подозрительно ровно — живой чат пишет 2–4" : "") : "—"}`);
+                                    const pm = (streamObj.permin || [])[idx];
+                                    if (pm) { const mx = Math.max(1, ...pm), bars = "▁▂▃▄▅▆▇█";
+                                        out.push(`      Активность по минутам: ${pm.map(v => bars[Math.min(7, Math.floor(v / mx * 7.99))]).join("")} (пик ${fmtNum(mx)} в мин)`); }
+                                    else out.push(`      Активность по минутам: ${ms != null ? "—" : "не считалась"}`);
+                                    if (all != null) out.push("", `💬 За 16 мин: ${fmtNum(all)} людей написали` + (ms != null ? `, ${fmtNum(ms)} сообщений (~${fmtNum(Math.round(ms / 16))} в минуту)` : ""));
                                     if (idx !== undefined && markerMap.has(idx)) out.push("", "⚠ Метка: " + markerMap.get(idx));
                                     return out;
                                 }
@@ -1590,7 +1597,7 @@
             let totalPts = 0, restrictedPts = 0;
             Object.entries(obj.channels).forEach(([login, ch]) => {
                 let vAll = 0, nAll = 0, hours = 0;
-                const adjs = [], daily = {}, jumps = [], hourly = {}, recentV = [], olderV = [];
+                const adjs = [], daily = {}, jumps = [], hourly = {}, recentV = [], olderV = [], msgRatio = [];
                 const wkAgo = Date.now() / 1000 - 7 * 86400, monAgo = Date.now() / 1000 - 30 * 86400;
                 let tourPts = 0;
                 const games = {};
@@ -1604,6 +1611,7 @@
                     pts.forEach(p => { vAll += p[1]; nAll++; totalPts++;
                         const hr = new Date(p[0] * 1000).getHours(); (hourly[hr] = hourly[hr] || [0, 0]); hourly[hr][0] += p[1]; hourly[hr][1]++;
                         if (p[0] >= wkAgo) recentV.push(p[1]); else if (p[0] >= monAgo) olderV.push(p[1]);
+                        if (!p[3] && p[5] != null && p[2] >= 80 && p[0] > Date.now() / 1000 - 86400) msgRatio.push(p[5] / p[2]);
                         if (!usable(p)) { if (p[3] === 1) restrictedPts++; return; }
                         if (tour) { tourPts++; return; }
                         up.push(p); adjs.push(adj(p));
@@ -1626,6 +1634,7 @@
                         chat: pts.map(p => p[3] ? null : chatOf(p)),
                         chatBots: pts.map(p => p[3] ? null : (p[4] || 0)),
                         msgs: pts.map(p => p[3] || p[5] == null ? null : p[5]),
+                        permin: pts.map(p => p[3] || !Array.isArray(p[6]) || !p[6].length ? null : p[6]),
                         sus: st.sus || null, jumps: st.jumps || null,
                         markers: []
                     });
@@ -1634,7 +1643,7 @@
                 const game = Object.entries(games).sort((a, b) => b[1] - a[1])[0][0];
                 tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt: adjs.length, nAll, game,
                                adjs, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0,
-                               peakT: ch.peak || 0, followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV });
+                               peakT: ch.peak || 0, followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV, msgRatio });
             });
 
             // 2) нормы: типичный канал (медиана приведённой доли) по категории (≥6 каналов) или по всем
@@ -1688,6 +1697,8 @@
                     tourOnly: !t.cnt && t.tourPts > 0, jumps: t.jumps,
                     jumpRecent: t.jumps.some(j => j[0] * 1000 > Date.now() - 86400000),
                     hourly: t.hourly,
+                    // ровно ~1 сообщение на человека — так пишут боты-«галочки», живой чат пишет 2–4
+                    oneMsg: t.msgRatio.length >= 2 ? median(t.msgRatio) <= 1.15 : (t.msgRatio.length === 1 && t.msgRatio[0] <= 1.05),
                     growth: (t.recentV.length >= 3 && t.olderV.length >= 3) ? { now: Math.round(median(t.recentV)), was: Math.round(median(t.olderV)) } : null,
                     folJump: folJumpOf(t.folHist),
                     dailyPct: Object.entries(t.daily).sort((a, b) => a[1].t - b[1].t).map(([d, o]) => [d, o.a.length >= 2 ? pctOf(median(o.a), nf.v) : null, o.t])
