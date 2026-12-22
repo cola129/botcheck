@@ -636,6 +636,34 @@ def tg_alerts(data, jumps):
         print("telegram: отправлено", min(len(msgs), 15))
 
 
+def compact(data):
+    """
+    Ужимаем файл, ничего видимого не теряя:
+    — архив VOD: только стримы за 31 день и названия до 100 символов, без каналов, которых нет в базе;
+    — у стримов: названия до 100 символов, из разбора ботов-чаттеров только то, что показывает сайт (сколько писало и сколько похожи на ботов);
+    — время без микросекунд.
+    """
+    cut = (datetime.now(timezone.utc) - timedelta(days=31)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    chans = data.get("channels", {})
+    short = lambda t: t[:19] + t[26:] if isinstance(t, str) and len(t) > 26 and t[19] == "." else t
+    vods = data.get("vods", {})
+    for login in list(vods):
+        e = vods[login]
+        if login not in chans and (e.get("last") or "") < cut:
+            del vods[login]; continue
+        if "list" in e:
+            e["list"] = [dict(x, title=(x.get("title") or "")[:100]) for x in e["list"] if (x.get("start") or "") >= cut]
+        if "at" in e: e["at"] = short(e["at"])
+    for e in data.get("logs_ok", {}).values():
+        if "at" in e: e["at"] = short(e["at"])
+    for c in chans.values():
+        if "fol_at" in c: c["fol_at"] = short(c["fol_at"])
+        for st in c.get("streams", {}).values():
+            if st.get("title"): st["title"] = st["title"][:100]
+            if isinstance(st.get("sus"), dict):
+                st["sus"] = {"chat": st["sus"].get("chat", 0), "n": st["sus"].get("n", 0)}
+
+
 def drop_broken_runs(data):
     """
     Если весь запуск сорвался (Twitch оборвал чаты и почти все каналы получили почти пустой чат),
@@ -716,8 +744,7 @@ def main():
         if sr and chat.get(login):
             agg = st.setdefault("sus", {"chat": 0, "n": 0})
             agg["chat"] += chat.get(login, 0)
-            for k in ("n", "multi", "young", "rhythm", "template", "cluster", "bare", "autoname"):
-                agg[k] = agg.get(k, 0) + sr.get(k, 0)
+            agg["n"] = agg.get("n", 0) + sr.get("n", 0)
         if jumps.get(login):
             st["jumps"] = (st.get("jumps", []) + jumps[login])[-20:]
         if raids.get(login):
@@ -769,6 +796,10 @@ def main():
         tg_alerts(data, JUMPS_FOR_TG)
     except Exception as e:
         print("telegram: ошибка", e)
+    try:
+        compact(data)
+    except Exception as e:
+        print("сжатие данных: ошибка", e)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print("готово, каналов в базе:", len(data["channels"]),
