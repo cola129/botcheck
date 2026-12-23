@@ -193,7 +193,7 @@ def history_chat(data, budget_s=240, per_run=16):
         for vod in v.get("list", []):
             if time.time() > t_end or done >= per_run:
                 break
-            if vod["start"] < cut14 or "tl" in hl.get(vod["id"], {}) or vod["h"] < 0.3:
+            if (vod["start"] < cut14 and vod["id"] not in hl) or "tl" in hl.get(vod["id"], {}) or vod["h"] < 0.3:
                 continue
             t0 = datetime.strptime(vod["start"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
             t1 = t0 + timedelta(hours=vod["h"])
