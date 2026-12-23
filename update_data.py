@@ -23,7 +23,7 @@ import requests
 CID = os.environ["TWITCH_CLIENT_ID"]
 SECRET = os.environ["TWITCH_CLIENT_SECRET"]
 MIN_VIEWERS = int(os.environ.get("MIN_VIEWERS", 200))
-IRC_CONNS = int(os.environ.get("IRC_CONNS", 6))     # параллельных подключений к чатам (у каждого свой лимит входов)
+IRC_CONNS = int(os.environ.get("IRC_CONNS", 12))    # параллельных подключений к чатам (у каждого свой лимит входов)
 LISTEN_MIN = float(os.environ.get("LISTEN_MIN", 16))
 KEEP_DAYS = 35
 OUT = "data.json"
@@ -266,7 +266,7 @@ def count_chatters(logins, minutes, sampler=None, every=120):
         c.sendall(b"CAP REQ :twitch.tv/tags twitch.tv/commands\r\n")
         c.sendall(f"PASS SCHMOOPIIE\r\nNICK justinfan{random.randint(10000, 99999)}\r\n".encode())
         return c
-    nconn = max(1, min(IRC_CONNS, (len(logins) + 59) // 60))
+    nconn = max(1, min(IRC_CONNS, (len(logins) + 29) // 30))   # ~30 чатов на подключение: если Twitch оборвёт одно, теряем меньше каналов
     socks = [connect() for _ in range(nconn)]
     bufs = {c: "" for c in socks}
     cur = [None]          # сокет, с которого читаем строку (для PONG)
