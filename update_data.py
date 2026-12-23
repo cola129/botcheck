@@ -193,13 +193,13 @@ def history_chat(data, budget_s=240, per_run=16):
         for vod in v.get("list", []):
             if time.time() > t_end or done >= per_run:
                 break
-            if vod["start"] < cut14 or vod["id"] in hl or vod["h"] < 0.3:
+            if vod["start"] < cut14 or "tl" in hl.get(vod["id"], {}) or vod["h"] < 0.3:
                 continue
             t0 = datetime.strptime(vod["start"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
             t1 = t0 + timedelta(hours=vod["h"])
             if t1 > now - timedelta(minutes=30):
                 continue                      # стрим ещё идёт — посчитаем потом
-            users, win = set(), {}
+            users, win, wmsg = set(), {}, {}
             day = t0.date()
             ok = True
             while day <= t1.date():
@@ -221,6 +221,7 @@ def history_chat(data, budget_s=240, per_run=16):
                         users.add(u)
                         k = int((ts - t0).total_seconds() // (LISTEN_MIN * 60))
                         win.setdefault(k, set()).add(u)
+                        wmsg[k] = wmsg.get(k, 0) + 1
                 except Exception:
                     ok = False
                     break
@@ -231,7 +232,9 @@ def history_chat(data, budget_s=240, per_run=16):
             nwin = max(1, int(vod["h"] * 60 // LISTEN_MIN))
             counts = sorted(len(win.get(k, ())) for k in range(nwin))
             hl[vod["id"]] = {"start": vod["start"], "h": vod["h"], "uniq": len(users),
-                             "win": counts[len(counts) // 2] if counts else 0}
+                             "win": counts[len(counts) // 2] if counts else 0,
+                             # таймлайн для графика прошлого стрима: [людей, сообщений] по окнам
+                             "tl": [[len(win.get(k, ())), wmsg.get(k, 0)] for k in range(nwin)]}
             done += 1
     if done:
         print("архив чата: посчитано прошлых стримов:", done)
