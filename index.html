@@ -263,6 +263,7 @@
                     <p><strong class="text-white">2. Что такое «норма».</strong> Для каждого канала считается доля пишущих: люди в чате ÷ онлайн. Норма — это <strong class="text-white">типичный канал</strong>: медиана этой доли среди каналов той же категории (Just Chatting, Dota 2, CS и т.д.), где набралось хотя бы 3 замера. Если чат активнее типичного — «✓ чисто», если тише — растёт оценка подозрительных. «✓ чисто» не значит ровно ноль ботов: по чату их не видно, но за активным чатом могла спрятаться небольшая часть зрителей — поэтому у таких каналов показан диапазон, например «0–1.1K» (до ~5–10% онлайна). Если в категории меньше 6 таких каналов, берётся медиана по всем RU-каналам. Цифры живые и пересчитываются при каждом обновлении — смотри таблицу норм ниже.</p>
                     <div id="methodNorms" class="flex flex-wrap gap-2"></div>
                     <p><strong class="text-white">2а. Поправка на размер канала.</strong> Чем больше зрителей, тем меньше доля пишущих: чат летит слишком быстро, и люди реже пишут. По собранным данным канал в 10 раз крупнее в среднем имеет долю пишущих примерно в <span id="mSize">2</span> раза ниже. Эта закономерность вычисляется заново при каждом обновлении, и каждый канал приводится к одному размеру (1000 зрителей) перед сравнением — иначе крупные стримеры выглядели бы «ботоводами» просто из-за размера.</p>
+                    <p><strong class="text-white">2а+. Поправка на начало стрима и смену игры.</strong> В первый час в чат пишет больше людей, чем потом (все здороваются), поэтому такие замеры приводятся к обычному уровню. Если стример менял игру — каждый замер сравнивается с нормой той игры, что шла в этот момент.</p>
                     <p><strong class="text-white">2б. Устойчивость к выбросам.</strong> Берётся медиана по замерам, а не среднее, поэтому один странный замер (рейд, хост, перерыв) не сдвигает оценку.</p>
                     <div class="rounded-xl border border-twitch-border bg-twitch-bg p-3.5 space-y-2">
                         <p><strong class="text-white">2в. Что значит «Живость чата» (0–100).</strong> Это место канала среди похожих каналов по тому, насколько активно пишут в чат. Сравнение идёт с каналами той же категории и с поправкой на размер — большой стример не проигрывает маленькому только из-за размера.</p>
@@ -557,7 +558,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261223205600";
+        const BUILD = "20261224110038";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1683,7 +1684,20 @@
             });
             let slope = sw && (sxx * sw - sx * sx) ? (sxy * sw - sx * sy) / (sxx * sw - sx * sx) : -0.3;
             slope = Math.max(-0.6, Math.min(0, slope));
-            const adj = p => (chatOf(p) / p[1]) / Math.pow(p[1] / 1000, slope);   // доля, приведённая к каналу на 1000 зрителей
+            // 0а) поправка на начало стрима: в первый час в чат пишет заметно больше людей (приветствия), и без неё
+            //     каналы, которые попали в замер только в начале, выглядят живее. Множители берём из самих данных.
+            const AGE = [0, 0.3, 0.6, 1, 1.5], ageArr = AGE.slice(1).map(() => []);
+            const ageOf = (p, t0) => (p[0] - t0) / 3600;
+            const ageBin = a => { for (let i = 0; i < AGE.length - 1; i++) if (a < AGE[i + 1]) return i; return -1; };
+            Object.values(obj.channels).forEach(ch => Object.values(ch.streams || {}).forEach(st => {
+                const t0 = new Date(st.start).getTime() / 1000, good = (st.pts || []).filter(p => usable(p) && chatOf(p) >= 10);
+                const late = good.filter(p => ageOf(p, t0) >= 1.5); if (late.length < 3) return;
+                const m = median(late.map(p => chatOf(p) / p[1]));
+                good.forEach(p => { const b = ageBin(ageOf(p, t0)); if (b >= 0) ageArr[b].push(chatOf(p) / p[1] / m); });
+            }));
+            const ageK = ageArr.map(a => a.length >= 40 ? Math.max(1, Math.min(2.5, median(a))) : 1);
+            const ageF = (p, t0) => { const b = ageBin(ageOf(p, t0)); return b < 0 ? 1 : ageK[b]; };
+            const adj = (p, t0) => (chatOf(p) / p[1]) / Math.pow(p[1] / 1000, slope) / ageF(p, t0);   // доля, приведённая к каналу на 1000 зрителей
 
             // 1) по каждому каналу за 30 дней
             const tracked = [];
@@ -1691,7 +1705,7 @@
             let totalPts = 0, restrictedPts = 0;
             Object.entries(obj.channels).forEach(([login, ch]) => {
                 let vAll = 0, nAll = 0, hours = 0;
-                const adjs = [], daily = {}, jumps = [], hourly = {}, recentV = [], olderV = [], msgRatio = [];
+                const adjs = [], adjG = [], daily = {}, jumps = [], hourly = {}, recentV = [], olderV = [], msgRatio = [];
                 const wkAgo = Date.now() / 1000 - 7 * 86400, monAgo = Date.now() / 1000 - 30 * 86400;
                 let tourPts = 0;
                 const games = {};
@@ -1700,7 +1714,7 @@
                     if (!pts.length) return;
                     const g = st.game || "—";
                     games[g] = (games[g] || 0) + pts.length;
-                    const up = [];
+                    const up = [], t0 = new Date(st.start).getTime() / 1000;
                     const tour = TOUR_RE.test((st.title || "") + " " + (st.game || ""));
                     pts.forEach(p => { vAll += p[1]; nAll++; totalPts++;
                         const hr = new Date(p[0] * 1000).getHours(); (hourly[hr] = hourly[hr] || [0, 0]); hourly[hr][0] += p[1]; hourly[hr][1]++;
@@ -1708,15 +1722,15 @@
                         if (!p[3] && p[5] != null && p[2] >= 80 && p[0] > Date.now() / 1000 - 86400) msgRatio.push(p[5] / p[2]);
                         if (!usable(p)) { if (p[3] === 1) restrictedPts++; return; }
                         if (tour) { tourPts++; return; }
-                        up.push(p); adjs.push(adj(p));
+                        up.push(p); const a = adj(p, t0); adjs.push(a); adjG.push(g);
                         const dk = new Date(p[0] * 1000).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
-                        (daily[dk] = daily[dk] || { t: p[0], a: [] }).a.push(adj(p)); });
+                        (daily[dk] = daily[dk] || { t: p[0], a: [] }).a.push([a, g]); });
                     (st.jumps || []).forEach(j => { if (inP(j[0])) jumps.push(j); });
                     const h = (pts[pts.length - 1][0] - pts[0][0]) / 3600 + 0.5;
                     hours += h;
                     const d = new Date(st.start);
                     streams.push({
-                        id: "t-" + sid, channel: login.toUpperCase(), adjs: up.map(adj), nUse: up.length,
+                        id: "t-" + sid, channel: login.toUpperCase(), adjs: up.map(p => adj(p, t0)), nUse: up.length,
                         restricted: !up.length && !tour && pts.some(p => p[3] === 1), tour, game: g,
                         title: st.game || "стрим", fromTracker: true, start: d.getTime(),
                         date: d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
@@ -1736,7 +1750,7 @@
                 if (!nAll) return;
                 const game = Object.entries(games).sort((a, b) => b[1] - a[1])[0][0];
                 tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt: adjs.length, nAll, game,
-                               adjs, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0,
+                               adjs, adjG, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0,
                                peakT: ch.peak || 0, followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV, msgRatio });
             });
 
@@ -1752,6 +1766,12 @@
             if (!normTouched && overall !== null) input.value = (overall * 100).toFixed(1);
             const manual = normTouched && Number(input.value) > 0 ? Number(input.value) / 100 : null;
             const normFor = g => manual !== null ? { v: manual, src: "ручная" } : (gameNorm[g] ? { v: gameNorm[g].v, src: g } : { v: overall, src: "все RU" });
+            // каждый замер сравниваем с нормой той игры, что шла в этот момент; rel = 1 — ровно как у похожих каналов
+            const relOf = (a, g) => { const n = normFor(g).v; return n > 0 ? a / n : null; };
+            tracked.forEach(t => { const nm = {}; const N = g => nm[g] || (nm[g] = normFor(g).v);
+                t.rels = overall > 0 ? t.adjs.map((a, k) => a / N(t.adjG[k])) : []; t.rel = t.rels.length ? median(t.rels) : null; });
+            const relByGame = {}; solid.forEach(t => { (relByGame[t.game] = relByGame[t.game] || []).push(t.rel); });
+            Object.values(relByGame).forEach(a => a.sort((p, q) => p - q));
             const pctOf = (r, nv) => (nv > 0 && r !== null) ? Math.max(0, Math.min(90, Math.round((1 - r / nv) * 100))) : null;
             // погрешность: систематическая часть метода (±8) + разброс замеров самого канала
             const spread = (arr, nv) => {
@@ -1761,9 +1781,9 @@
                 return Math.min(45, Math.round(Math.sqrt(64 + Math.pow(1.5 * sd / Math.sqrt(n), 2))));
             };
             // «живость чата» 0–100: какой доле похожих каналов (та же категория, с поправкой на размер) этот чат не уступает
-            const allSorted = solid.map(t => t.ratio).sort((p, q) => p - q);
+            const allSorted = solid.map(t => t.rel).sort((p, q) => p - q);
             const scoreOf = (r, g) => {
-                const arr = manual === null && gameNorm[g] ? gameNorm[g].arr : allSorted;
+                const arr = manual === null && gameNorm[g] ? relByGame[g] : allSorted;
                 if (!arr.length || r === null) return null;
                 let lo = 0; while (lo < arr.length && arr[lo] <= r) lo++;
                 return Math.max(1, Math.min(100, Math.round(lo / arr.length * 100)));
@@ -1780,13 +1800,13 @@
                 const useBase = is30 && b && days < 7;   // пока замеров мало, 30-дневный AVG TwitchTracker точнее
                 const nf = normFor(t.game);
                 const ok = t.cnt >= 4 && nf.v > 0;
-                const pm = ok ? spread(t.adjs, nf.v) : null;
+                const pm = ok ? spread(t.rels, 1) : null;
                 map[t.name] = {
                     name: t.name, avg: useBase ? b.avg : t.avg, hours: useBase ? b.hours : t.hours,
                     peak: Math.max(t.peakT, b ? b.peak : 0),
                     followers: typeof t.followersN === "number" ? fmtCompact(t.followersN) : (b ? b.followers : "—"),
-                    botPct: ok && pm <= 30 ? pctOf(t.ratio, nf.v) : null, lowData: (ok && pm > 30) || (t.cnt >= 1 && t.cnt < 4), src: "live",
-                    chatScore: ok && pm <= 30 ? scoreOf(t.ratio, t.game) : null,
+                    botPct: ok && pm <= 30 ? pctOf(t.rel, 1) : null, lowData: (ok && pm > 30) || (t.cnt >= 1 && t.cnt < 4), src: "live",
+                    chatScore: ok && pm <= 30 ? scoreOf(t.rel, t.game) : null,
                     conf: pm !== null ? confOf(pm) : null, pm, cnt: t.cnt, game: t.game, normSrc: nf.src, normV: nf.v, restricted: t.restricted && !t.tourPts,
                     tourOnly: !t.cnt && t.tourPts > 0, jumps: t.jumps,
                     jumpRecent: t.jumps.some(j => j[0] * 1000 > Date.now() - 86400000),
@@ -1795,7 +1815,7 @@
                     oneMsg: t.msgRatio.length >= 2 ? median(t.msgRatio) <= 1.15 : (t.msgRatio.length === 1 && t.msgRatio[0] <= 1.05),
                     growth: (t.recentV.length >= 3 && t.olderV.length >= 3) ? { now: Math.round(median(t.recentV)), was: Math.round(median(t.olderV)) } : null,
                     folJump: folJumpOf(t.folHist),
-                    dailyPct: Object.entries(t.daily).sort((a, b) => a[1].t - b[1].t).map(([d, o]) => [d, o.a.length >= 2 ? pctOf(median(o.a), nf.v) : null, o.t])
+                    dailyPct: Object.entries(t.daily).sort((a, b) => a[1].t - b[1].t).map(([d, o]) => [d, o.a.length >= 2 ? pctOf(median(o.a.map(x => relOf(x[0], x[1]))), 1) : null, o.t])
                 };
                 const fj = map[t.name].folJump; map[t.name].folJumpRecent = !!(fj && fj.t * 1000 > Date.now() - 7 * 86400000);
             });
@@ -1840,7 +1860,7 @@
                 if (big) c.restreamOf = big;
             });
 
-            EST = { slope, normFor, pctOf, vods, hist: obj.hist || {}, base };
+            EST = { slope, normFor, ageK, pctOf, vods, hist: obj.hist || {}, base };
             LISTEN_WIN = obj.listen_min || 16;
             renderMethod({ obj, tracked, solid, overall, gameNorm, manual, totalPts, restrictedPts, slope });
 
