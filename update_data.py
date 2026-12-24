@@ -16,6 +16,7 @@
   set TWITCH_CLIENT_ID=...  &  set TWITCH_CLIENT_SECRET=...
   python update_data.py
 """
+import base64, hashlib, hmac
 import json, os, random, re, select, socket, time
 from datetime import datetime, timezone, timedelta
 import requests
@@ -248,6 +249,59 @@ def parse_tags(raw):
     return out
 
 
+# --- сбор дополнительных сигналов (пока только копим, в оценку на сайте они не входят) ---
+SIG_OUT = "signals.json"
+SIG_K, SIG_STREAMS, SIG_DAYS = 64, 5, 21
+ROOM_MODES = {}      # канал -> {"slow": секунд, "fol": минут (-1 — выключено), "uniq": 0/1}
+
+
+def user_hash(login):
+    """Необратимый отпечаток ника: ключ — секрет приложения, сами ники никуда не сохраняются."""
+    return int.from_bytes(hmac.new(SECRET.encode(), login.encode(), hashlib.sha256).digest()[:4], "big")
+
+
+def sig_pack(hashes):
+    return base64.b64encode(b"".join(x.to_bytes(4, "big") for x in sorted(set(hashes))[:SIG_K])).decode()
+
+
+def sig_unpack(txt):
+    b = base64.b64decode(txt)
+    return [int.from_bytes(b[i:i + 4], "big") for i in range(0, len(b), 4)]
+
+
+def save_signals(streams, per_chan, bad, t0):
+    """
+    mode: режимы чата по каналам, запись добавляется только при изменении [время, slow, followers, r9k].
+    sig:  по каждому стриму 64 наименьших отпечатка писавших — по ним видно, возвращаются ли те же люди.
+    """
+    d = json.load(open(SIG_OUT, encoding="utf-8")) if os.path.exists(SIG_OUT) else {}
+    mode, sig = d.setdefault("mode", {}), d.setdefault("sig", {})
+    for s in streams:
+        l = s["user_login"]
+        if l in ROOM_MODES:
+            m = ROOM_MODES[l]; row = [m.get("slow", 0), m.get("fol", -1), m.get("uniq", 0)]
+            lst = mode.setdefault(l, [])
+            if not lst or lst[-1][1:] != row:
+                lst.append([t0] + row); del lst[:-20]
+        if l in bad or not per_chan.get(l):
+            continue
+        ch = sig.setdefault(l, {})
+        old = sig_unpack(ch[s["id"]][1]) if s["id"] in ch else []
+        ch[s["id"]] = [t0, sig_pack(old + [user_hash(u) for u in per_chan[l]])]
+        for k in sorted(ch, key=lambda k: ch[k][0])[:-SIG_STREAMS]:
+            del ch[k]
+    cut = t0 - SIG_DAYS * 86400
+    for l in list(sig):
+        sig[l] = {k: v for k, v in sig[l].items() if v[0] >= cut}
+        if not sig[l]: del sig[l]
+    d["since"] = d.get("since", t0); d["updated"] = t0
+    tmp = SIG_OUT + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, separators=(",", ":"))
+    os.replace(tmp, SIG_OUT)
+    print(f"сигналы: режим чата у {len(mode)} каналов, отпечатки у {len(sig)}")
+
+
 def count_chatters(logins, minutes, sampler=None, every=120):
     """
     Анонимно слушает чаты `minutes` минут.
@@ -293,6 +347,10 @@ def count_chatters(logins, minutes, sampler=None, every=120):
                 joined.add(chan)
                 if counting[0]:
                     since.setdefault(chan, time.time())
+            md = ROOM_MODES.setdefault(chan, {})
+            for tag, key in (("slow", "slow"), ("followers-only", "fol"), ("r9k", "uniq")):
+                try: md[key] = int(tags[tag])
+                except (KeyError, ValueError): pass
             if tags.get("subs-only") == "1" or tags.get("emote-only") == "1":
                 restricted[chan] = True
         elif cmd == "USERNOTICE" and tags.get("msg-id") == "raid":
@@ -722,6 +780,10 @@ def main():
         sus = suspicious_chatters(h, per_chan)
     except Exception as e:
         print("подозрительные чаттеры: ошибка", e); sus = {}
+    try:
+        save_signals(streams, per_chan, bad_listen, t0)
+    except Exception as e:
+        print("сигналы: ошибка", e)
     del per_chan
 
     # повторный снимок онлайна в конце окна, чтобы взять среднее за тот же отрезок
