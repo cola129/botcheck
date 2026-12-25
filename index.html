@@ -4,6 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Twitch BotCheck — онлайн и оценка ботов на русском Твиче</title>
+<!--og-->
+<meta name="description" content="Онлайн русских каналов на Твиче и оценка подозрительных зрителей по активности чата.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cola129.github.io/botcheck/">
+<meta property="og:title" content="Twitch BotCheck">
+<meta property="og:description" content="Онлайн русских каналов на Твиче и оценка подозрительных зрителей по активности чата.">
+<meta property="og:image" content="https://cola129.github.io/botcheck/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E📊%3C/text%3E%3C/svg%3E">
+<!--/og-->
     <!-- Chart.js для интерактивных графиков -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- Google Fonts: Inter -->
@@ -238,7 +250,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
                 <p class="text-xs sm:text-sm text-twitch-text/90 leading-relaxed">
-                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление каждые 30 минут; часы и число стримов за 30 дней — из архива трансляций (VOD), включая время до запуска сайта (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Процент показывается после 4+ замеров. Подробно — в блоке «Как считаем» ниже.</p>
+                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление каждые 30 минут; часы и число стримов за 30 дней — из архива трансляций (VOD), включая время до запуска сайта (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Процент показывается после 4+ замеров. Подробно — в блоке «Как считаем» ниже. <a href="https://cola129.github.io/refleks/projects/" class="text-white underline">Другие проекты автора</a></p>
             </div>
 
             <!-- Как считаем -->
@@ -558,7 +570,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261224110038";
+        const BUILD = "20261225161426";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
