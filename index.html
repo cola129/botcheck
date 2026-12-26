@@ -570,7 +570,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261225161426";
+        const BUILD = "20261226230905";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1777,7 +1777,7 @@
             const input = document.getElementById("chatNormInput");
             if (!normTouched && overall !== null) input.value = (overall * 100).toFixed(1);
             const manual = normTouched && Number(input.value) > 0 ? Number(input.value) / 100 : null;
-            const normFor = g => manual !== null ? { v: manual, src: "ручная" } : (gameNorm[g] ? { v: gameNorm[g].v, src: g } : { v: overall, src: "все RU" });
+            const normFor = g => manual !== null ? { v: manual, src: "ручная" } : (gameNorm[g] && gameNorm[g].v > 0 ? { v: gameNorm[g].v, src: g } : { v: overall, src: "все RU" });
             // каждый замер сравниваем с нормой той игры, что шла в этот момент; rel = 1 — ровно как у похожих каналов
             const relOf = (a, g) => { const n = normFor(g).v; return n > 0 ? a / n : null; };
             tracked.forEach(t => { const nm = {}; const N = g => nm[g] || (nm[g] = normFor(g).v);
