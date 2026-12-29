@@ -16,7 +16,6 @@
   set TWITCH_CLIENT_ID=...  &  set TWITCH_CLIENT_SECRET=...
   python update_data.py
 """
-import base64, hashlib, hmac
 import json, os, random, re, select, socket, time
 from datetime import datetime, timezone, timedelta
 import requests
@@ -249,57 +248,94 @@ def parse_tags(raw):
     return out
 
 
-# --- сбор дополнительных сигналов (пока только копим, в оценку на сайте они не входят) ---
-SIG_OUT = "signals.json"
-SIG_K, SIG_STREAMS, SIG_DAYS = 64, 5, 21
-ROOM_MODES = {}      # канал -> {"slow": секунд, "fol": минут (-1 — выключено), "uniq": 0/1}
+# --- хранение: data.json (его грузит сайт) + vods/NN.json (списки прошлых стримов, сайт берёт только при открытии канала)
+#     + state.json (служебное, сайту не нужно). Упаковка без потерь: unpack(pack(x)) == x.
+STATE, VOD_DIR, VOD_SHARDS = "state.json", "vods", 64
+ISO = "%Y-%m-%dT%H:%M:%SZ"
 
 
-def user_hash(login):
-    """Необратимый отпечаток ника: ключ — секрет приложения, сами ники никуда не сохраняются."""
-    return int.from_bytes(hmac.new(SECRET.encode(), login.encode(), hashlib.sha256).digest()[:4], "big")
+def shard_of(login):
+    n = 0
+    for ch in login: n = (n * 31 + ord(ch)) % 1000003
+    return n % VOD_SHARDS
 
 
-def sig_pack(hashes):
-    return base64.b64encode(b"".join(x.to_bytes(4, "big") for x in sorted(set(hashes))[:SIG_K])).decode()
+def pack(channels):
+    """channels -> (channels, runs, strs): время замера — номер запуска, игра и название — номер строки в общей таблице."""
+    runs = sorted({p[0] for c in channels.values() for s in c.get("streams", {}).values() for p in s.get("pts", [])})
+    ri = {t: i for i, t in enumerate(runs)}
+    strs, si, out = [], {}, {}
+
+    def sid(x):
+        if x is None: return -1
+        if x not in si: si[x] = len(strs); strs.append(x)
+        return si[x]
+    for l, c in channels.items():
+        o = {k: v for k, v in c.items() if k != "streams"}
+        o["s"] = {}
+        for k, s in c.get("streams", {}).items():
+            start = int(datetime.strptime(s["start"], ISO).replace(tzinfo=timezone.utc).timestamp())
+            row = [start, sid(s.get("game")), sid(s.get("title")), [[ri[p[0]]] + p[1:] for p in s.get("pts", [])]]
+            ex = {a: b for a, b in s.items() if a not in ("start", "game", "title", "pts")}
+            if ex: row.append(ex)
+            o["s"][k] = row
+        out[l] = o
+    return out, runs, strs
 
 
-def sig_unpack(txt):
-    b = base64.b64decode(txt)
-    return [int.from_bytes(b[i:i + 4], "big") for i in range(0, len(b), 4)]
+def unpack(channels, runs, strs):
+    out = {}
+    for l, c in channels.items():
+        if "s" not in c: out[l] = c; continue
+        o = {k: v for k, v in c.items() if k != "s"}
+        o["streams"] = {}
+        for k, r in c["s"].items():
+            st = {"start": datetime.fromtimestamp(r[0], timezone.utc).strftime(ISO), "pts": [[runs[p[0]]] + p[1:] for p in r[3]]}
+            if r[1] >= 0: st["game"] = strs[r[1]]
+            if r[2] >= 0: st["title"] = strs[r[2]]
+            if len(r) > 4: st.update(r[4])
+            o["streams"][k] = st
+        out[l] = o
+    return out
 
 
-def save_signals(streams, per_chan, bad, t0):
-    """
-    mode: режимы чата по каналам, запись добавляется только при изменении [время, slow, followers, r9k].
-    sig:  по каждому стриму 64 наименьших отпечатка писавших — по ним видно, возвращаются ли те же люди.
-    """
-    d = json.load(open(SIG_OUT, encoding="utf-8")) if os.path.exists(SIG_OUT) else {}
-    mode, sig = d.setdefault("mode", {}), d.setdefault("sig", {})
-    for s in streams:
-        l = s["user_login"]
-        if l in ROOM_MODES:
-            m = ROOM_MODES[l]; row = [m.get("slow", 0), m.get("fol", -1), m.get("uniq", 0)]
-            lst = mode.setdefault(l, [])
-            if not lst or lst[-1][1:] != row:
-                lst.append([t0] + row); del lst[:-20]
-        if l in bad or not per_chan.get(l):
-            continue
-        ch = sig.setdefault(l, {})
-        old = sig_unpack(ch[s["id"]][1]) if s["id"] in ch else []
-        ch[s["id"]] = [t0, sig_pack(old + [user_hash(u) for u in per_chan[l]])]
-        for k in sorted(ch, key=lambda k: ch[k][0])[:-SIG_STREAMS]:
-            del ch[k]
-    cut = t0 - SIG_DAYS * 86400
-    for l in list(sig):
-        sig[l] = {k: v for k, v in sig[l].items() if v[0] >= cut}
-        if not sig[l]: del sig[l]
-    d["since"] = d.get("since", t0); d["updated"] = t0
-    tmp = SIG_OUT + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, separators=(",", ":"))
-    os.replace(tmp, SIG_OUT)
-    print(f"сигналы: режим чата у {len(mode)} каналов, отпечатки у {len(sig)}")
+def write_json(path, obj):
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(path + ".tmp", path)
+
+
+def load_data():
+    data = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
+    if "runs" in data:
+        data["channels"] = unpack(data["channels"], data.pop("runs"), data.pop("strs"))
+    if os.path.exists(STATE):
+        for k, v in json.load(open(STATE, encoding="utf-8")).items(): data.setdefault(k, v)
+    vods = data.get("vods", {})
+    for i in range(VOD_SHARDS):
+        path = f"{VOD_DIR}/{i}.json"
+        if not os.path.exists(path): continue
+        for l, lst in json.load(open(path, encoding="utf-8")).items():
+            if l in vods: vods[l].setdefault("list", lst)
+    return data
+
+
+def save_data(data):
+    os.makedirs(VOD_DIR, exist_ok=True)
+    shards = [{} for _ in range(VOD_SHARDS)]
+    for l, e in data.get("vods", {}).items():
+        if "list" in e: shards[shard_of(l)][l] = e["list"]
+    for i, sh in enumerate(shards): write_json(f"{VOD_DIR}/{i}.json", sh)
+    write_json(STATE, {"logs_ok": data.get("logs_ok", {})})
+    out = {k: v for k, v in data.items() if k != "logs_ok"}
+    out["vods"] = {l: {k: v for k, v in e.items() if k != "list"} for l, e in data.get("vods", {}).items()}
+    try:
+        c, runs, strs = pack(data["channels"])
+        if unpack(c, runs, strs) != data["channels"]: raise ValueError("распаковка не совпала с исходным")
+        out.update(channels=c, runs=runs, strs=strs)
+    except Exception as e:
+        print("упаковка не удалась, пишем без неё:", e)
+    write_json(OUT, out)
 
 
 def count_chatters(logins, minutes, sampler=None, every=120):
@@ -347,10 +383,6 @@ def count_chatters(logins, minutes, sampler=None, every=120):
                 joined.add(chan)
                 if counting[0]:
                     since.setdefault(chan, time.time())
-            md = ROOM_MODES.setdefault(chan, {})
-            for tag, key in (("slow", "slow"), ("followers-only", "fol"), ("r9k", "uniq")):
-                try: md[key] = int(tags[tag])
-                except (KeyError, ValueError): pass
             if tags.get("subs-only") == "1" or tags.get("emote-only") == "1":
                 restricted[chan] = True
         elif cmd == "USERNOTICE" and tags.get("msg-id") == "raid":
@@ -754,7 +786,7 @@ def drop_broken_runs(data):
 
 
 def main():
-    data = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
+    data = load_data()
     drop_broken_runs(data)
     data.setdefault("channels", {})
     h = {"Client-Id": CID, "Authorization": f"Bearer {token()}"}
@@ -780,10 +812,6 @@ def main():
         sus = suspicious_chatters(h, per_chan)
     except Exception as e:
         print("подозрительные чаттеры: ошибка", e); sus = {}
-    try:
-        save_signals(streams, per_chan, bad_listen, t0)
-    except Exception as e:
-        print("сигналы: ошибка", e)
     del per_chan
 
     # повторный снимок онлайна в конце окна, чтобы взять среднее за тот же отрезок
@@ -865,8 +893,7 @@ def main():
         compact(data)
     except Exception as e:
         print("сжатие данных: ошибка", e)
-    with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    save_data(data)
     print("готово, каналов в базе:", len(data["channels"]),
           "| чат ограничен:", sum(restricted.values()),
           "| чат-ботов отброшено:", len({b for l in bots.values() for b in l}))

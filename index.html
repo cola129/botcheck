@@ -570,7 +570,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261226230905";
+        const BUILD = "20261229181311";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1096,6 +1096,14 @@
             Object.values(pastCharts).forEach(c => c.destroy()); pastCharts = {};
             if (pastFor !== ch.name) { pastOpen = new Set(); pastFor = ch.name; }
             const v = EST.vods[login], hl = EST.hist[login] || {};
+            if (v && !v.list) {
+                if (VOD_LISTS[login]) v.list = VOD_LISTS[login];
+                else {
+                    body.innerHTML = `<tr><td colspan="7" class="py-3 text-twitch-muted text-xs">Загружаем…</td></tr>`; note.textContent = "";
+                    loadVodList(login).then(() => { VOD_LISTS[login] = VOD_LISTS[login] || []; if (selectedChannelName === ch.name) renderPast(ch); });
+                    return;
+                }
+            }
             const list = (v && v.list) || [];
             if (!list.length) {
                 body.innerHTML = `<tr><td colspan="7" class="py-3 text-twitch-muted text-xs">Архив трансляций недоступен (стример скрывает или удаляет записи) или ещё не загружен.</td></tr>`;
@@ -1644,9 +1652,32 @@
         let LAST_RAW = null, RAW_OBJ = null;
 
         // data.json от update_data.py: { updated, first_run, listen_min, channels: { login: { name, peak, followers, streams: { id: { start, game, title, pts: [[t, зрители, люди_в_чате]] } } } } }
+        // data.json упакован без потерь (см. pack в update_data.py) — разворачиваем в обычный вид
+        function unpackData(obj) {
+            if (!obj.runs) return;
+            const iso = t => new Date(t * 1000).toISOString().slice(0, 19) + "Z", str = i => i >= 0 ? obj.strs[i] : undefined;
+            Object.values(obj.channels).forEach(c => {
+                if (!c.s) return;
+                c.streams = {};
+                for (const id in c.s) { const r = c.s[id]; r[3].forEach(p => { p[0] = obj.runs[p[0]]; });
+                    c.streams[id] = { start: iso(r[0]), game: str(r[1]), title: str(r[2]), pts: r[3], ...(r[4] || {}) }; }
+                delete c.s;
+            });
+            delete obj.runs; delete obj.strs;
+        }
+        // списки прошлых стримов лежат отдельно (vods/NN.json) и грузятся, только когда открыли канал
+        const VOD_LISTS = {}, VOD_WAIT = {};
+        function loadVodList(login) {
+            let n = 0; for (const ch of login) n = (n * 31 + ch.codePointAt(0)) % 1000003;
+            const k = n % 64;
+            return VOD_WAIT[k] || (VOD_WAIT[k] = fetch(`vods/${k}.json?t=${encodeURIComponent((RAW_OBJ && RAW_OBJ.updated) || "")}`)
+                .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(o => { Object.assign(VOD_LISTS, o); })
+                .catch(() => { delete VOD_WAIT[k]; VOD_LISTS[login] = VOD_LISTS[login] || []; }));
+        }
         function parseTrackerJson(raw) {
             const obj = JSON.parse(raw);
             if (!obj || !obj.channels) throw new Error("это не data.json трекера (нет поля channels)");
+            unpackData(obj);
             LAST_RAW = raw; RAW_OBJ = obj;
             // период: 30 дней / всё время / неделя (неделя начинается в субботу 22:00 по Бейруту = суббота 20:00 UTC)
             const WEEK = 7 * 86400;
