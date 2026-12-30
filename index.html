@@ -571,7 +571,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261230170015";
+        const BUILD = "20261230213754";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -706,7 +706,7 @@
 
         function enrichChannel(c) {
             if (c.botPct === null || c.botPct === undefined) return { ...c, botPct: null, bots: null, live: null };
-            const bots = Math.round(c.avg * c.botPct / 100);
+            const bots = Math.round(c.avg * (c.botShareX !== undefined ? c.botShareX : c.botPct / 100));
             const live = Math.max(0, c.avg - bots);
             return { ...c, bots, live };
         }
@@ -884,8 +884,9 @@
             const markerMap = new Map((streamObj.markers || []).map(m => [m.index, m.label]));
             // Боты — одна оценка на весь стрим (по чату), поэтому линия просто пропорциональна онлайну
             // у «чистого» стрима ботов по чату не видно, но до ~cleanHi% могло спрятаться — рисуем верхнюю границу (как в карточке «0–1.4K»)
-            const botsSeries = sHas ? totalSeries.map((v, i) => Math.round(streamObj.botShare ? v * streamObj.botShare[i] : v * (isClean ? cleanHi : streamObj.botPct) / 100)) : [];
-            const liveSeries = sHas ? totalSeries.map((v, i) => Math.max(0, v - botsSeries[i])) : [];
+            const botsSeries = sHas ? totalSeries.map((v, i) => streamObj.botShare && streamObj.botShare[i] === null ? null : Math.round(streamObj.botShare && !isClean ? v * streamObj.botShare[i] : v * (isClean ? cleanHi : streamObj.botPct) / 100)) : [];
+            const liveSeries = sHas ? totalSeries.map((v, i) => botsSeries[i] === null ? null : Math.max(0, v - botsSeries[i])) : [];
+            const flagOf = i => (streamObj.flags || [])[i] || 0, tOf = i => (streamObj.times || [])[i] || 0;
 
             // 6 рядов — 6 ярких цветов одной насыщенности; квадратики в подсказке одинаковые
             const C = { total: "#a970ff", live: "#34e08a", sus: "#ff5d5d", msgs: "#ffd23f", chat: "#40c4ff", chatBot: "#ff5fbf", perUser: "#ff9a3c", perMin: "#2fe3c5" };
@@ -925,6 +926,8 @@
                             label: "Подозрительные (среднее по стриму) ", data: labels.map(() => 0), borderColor: C.sus, backgroundColor: C.sus,
                             showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
                         },
+                        ...[["Пишут в чат (живые) ", C.chat], ["Пишут, но похожи на ботов ", C.chatBot]].map(([label, col]) => (
+                            { type: "line", label, data: labels.map(() => 0), yAxisID: "y2", borderColor: col, backgroundColor: col, showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0 })),
                         {   // невидимый ряд только для подсказки: строка «Сообщений» со своим квадратиком, даже когда сообщений ещё не считали
                             type: "line", label: "Сообщений за 16 мин ", data: labels.map(() => 0), yAxisID: "y2",
                             borderColor: C.msgs, backgroundColor: C.msgs, showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0
@@ -988,7 +991,7 @@
                                 label: it => {
                                     if (it.dataset.label === "Сообщений за 16 мин ") {
                                         const ms = msgsArr[it.dataIndex];
-                                        return `Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + (narrow ? "" : " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)") : (narrow ? "не считались" : "не считались — это замер до 21.12, 17:30, сообщения считаем с этого времени")}`;
+                                        return `Сообщений за 16 мин: ${ms != null ? fmtNum(ms) + (narrow ? "" : " (~" + fmtNum(Math.round(ms / 16)) + " в минуту)") : (flagOf(it.dataIndex) === 2 ? "замер чата сорвался" : narrow || tOf(it.dataIndex) > 1797867000 ? "не считались" : "не считались — это замер до 21.12, 17:30, сообщения считаем с этого времени")}`;
                                     }
                                     if (it.dataset.label === "Сообщений на человека " || it.dataset.label === "Активность по минутам ") {
                                         const i = it.dataIndex, ppl = (streamObj.chat || [])[i], bt = (streamObj.chatBots || [])[i], ms = msgsArr[i];
@@ -996,12 +999,14 @@
                                         if (it.dataset.label === "Сообщений на человека ")
                                             return `Сообщений на человека: ${ms != null && all ? (ms / all).toFixed(1) + (ms / all <= 1.15 && all >= 80 ? (narrow ? " ⚠" : " ⚠ подозрительно ровно — живой чат пишет 2–4") : "") : (ms != null ? "—" : "не считались")}`;
                                         const pm = (streamObj.permin || [])[i];
-                                        if (!pm) return `Активность по минутам: ${ms != null && !narrow ? "считаем с 22.12, 09:30" : "—"}`;
+                                        if (!pm) return `Активность по минутам: ${ms != null && !narrow ? (tOf(i) > 1797924600 ? "хранится только сутки" : "считаем с 22.12, 09:30") : "—"}`;
                                         const mx = Math.max(1, ...pm), bars = "▁▂▃▄▅▆▇█";
                                         return `Активность по минутам: ${pm.map(v => bars[Math.min(7, Math.floor(v / mx * 7.99))]).join("")} (пик ${fmtNum(mx)} в мин)`;
                                     }
+                                    if (it.dataset.label.startsWith("Пишут") && it.dataset.label.endsWith(" ")) return `${it.dataset.label.trim()}: ${flagOf(it.dataIndex) === 2 ? "замер чата сорвался" : "—"}`;
                                     if (it.dataset.label.endsWith(" ")) {
-                                        const n = (streamObj.chat || []).filter(v => v != null).length;
+                                        if (sHas) return `${it.dataset.label.trim().replace(" (среднее по стриму)", "")}: неизвестно — замер чата сорвался`;
+                                        const n = streamObj.nUse || 0;
                                         return `${it.dataset.label.trim().replace(" (среднее по стриму)", "")}: ещё нет` + (narrow ? ` (${n}/4 замера)` : ` — нужно 4 замера чата (сейчас ${n})`);
                                     }
                                     if (isClean && it.dataset.label === "Оценка живых (среднее по стриму)") return `Оценка живых: ${fmtNum(it.raw)}–${fmtNum(totalSeries[it.dataIndex])}`;
@@ -1016,6 +1021,7 @@
                                     if (all != null) out.push("", narrow
                                         ? `💬 16 мин: ${fmtNum(all)} чел.` + (ms != null ? `, ${fmtNum(ms)} сообщ.` : "")
                                         : `💬 За 16 мин: ${fmtNum(all)} людей написали` + (ms != null ? `, ${fmtNum(ms)} сообщений (~${fmtNum(Math.round(ms / 16))} в минуту)` : ""));
+                                    if (flagOf(idx) === 1) out.push(narrow ? "🔒 чат: только сабы/эмоуты" : "🔒 Чат был только для сабов или эмоутов — пишет меньше людей");
                                     if (idx !== undefined && markerMap.has(idx)) out.push("", "⚠ Метка: " + markerMap.get(idx));
                                     return out;
                                 }
@@ -1436,7 +1442,7 @@
             populateSelect();
 
             const sHas = hasPct(streamObj);
-            const streamBots = sHas ? Math.round(streamObj.avg * streamObj.botPct / 100) : null;
+            const streamBots = sHas ? Math.round(streamObj.avg * (streamObj.botShareX !== undefined ? streamObj.botShareX : streamObj.botPct / 100)) : null;
             const streamLive = sHas ? Math.max(0, streamObj.avg - streamBots) : null;
 
             document.getElementById("stripDate").textContent = streamObj.date;
@@ -1459,7 +1465,7 @@
             document.getElementById("sKpiPeak").textContent = fmtNum(ch.peak);
             document.getElementById("sKpiFollowers").textContent = `${ch.followers} фолловеров`;
             document.getElementById("sKpiLive").textContent = isClean ? `${fmtCompact(streamObj.avg - cleanBots)}–${fmtCompact(streamObj.avg)}` : sHas ? "~" + fmtNum(streamLive) : (chHas ? "~" + fmtNum(Math.round(streamObj.avg * (1 - ch.botPct / 100))) : "—");
-            document.getElementById("sKpiLivePct").textContent = isClean ? `${100 - cleanHi}–100% от AVG стрима` : sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : (chHas ? `по прошлым стримам канала: ${ch.botPct === 0 ? `${100 - cleanHiOf(ch)}–100` : "~" + (100 - ch.botPct)}% живых` : (nPts ? `замеров чата пока ${nPts} из 4 — обновление каждые 30 мин` : "первый замер чата появится в ближайшие 30 минут"));
+            document.getElementById("sKpiLivePct").textContent = isClean ? `${100 - cleanHi}–100% от AVG стрима` : sHas ? (streamLive < streamObj.avg * 0.01 ? "меньше 1% от AVG стрима" : `~${100 - streamObj.botPct}% от AVG стрима`) : (chHas ? `по прошлым стримам канала: ${ch.botPct === 0 ? `${100 - cleanHiOf(ch)}–100` : "~" + (100 - ch.botPct)}% живых` : (nPts ? `замеров чата пока ${nPts} из 4 — обновление каждые 30 мин` : "первый замер чата появится в ближайшие 30 минут"));
             document.getElementById("sKpiBots").textContent = isClean ? `0–${fmtCompact(cleanBots)}` : sHas ? "~" + fmtNum(streamBots) : "—";
             document.getElementById("sKpiBotPct").textContent = (isClean ? `Чат активнее нормы — ботов по чату не видно. Спрятаться за таким чатом могло не больше ~${cleanHi}% зрителей` : sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`))
                 + (streamObj.sus && streamObj.sus.chat ? ` · в чате похожи на ботов ${Math.round(streamObj.sus.n / streamObj.sus.chat * 100)}% пишущих — они не считаются живыми` : "")
@@ -1761,7 +1767,11 @@
                     let hit = [];
                     [0, 1].forEach(f => {
                         const q = x.q.filter(z => z.f === f), o = all.length >= 4 ? all.filter(y => y !== x).flatMap(y => y.q).filter(z => z.f === f) : [];
-                        if (o.length >= 6) { const h = q.map(z => test(z, o)).filter(Boolean); if (h.length >= 2 || (h.length === 1 && h[0].v >= 5 * h[0].v0)) hit.push(...h); }
+                        if (f === 1 && o.length < 6) {   // раньше такого режима почти не было: сравниваем с обычным чатом, делая скидку ×2 на ограничение
+                            const base = all.flatMap(y => y.q).filter(z => z.f === 0);
+                            if (base.length >= 5) hit.push(...q.map(z => test({ ...z, c: z.c * 2 }, base)).filter(h => h && h.v >= 5 * h.v0));
+                        }
+                        else if (o.length >= 6) { const h = q.map(z => test(z, o)).filter(Boolean); if (h.length >= 2 || (h.length === 1 && h[0].v >= 5 * h[0].v0)) hit.push(...h); }
                         else {   // стримов мало — сравниваем замер с остальными замерами канала, но требуем взлёт ×5
                             const rest = all.flatMap(y => y.q).filter(z => z.f === f);
                             if (rest.length >= 5) hit.push(...q.map(z => test(z, rest.filter(y => y !== z))).filter(h => h && h.v >= 5 * h.v0));
@@ -1781,7 +1791,8 @@
                 const adjs = [], adjG = [], daily = {}, jumps = [], hourly = {}, recentV = [], olderV = [], msgRatio = [];
                 const wkAgo = Date.now() / 1000 - 7 * 86400, monAgo = Date.now() / 1000 - 30 * 86400;
                 let tourPts = 0;
-                const surge = surgeOf(ch); let surgeBots = 0, surgeV = 0, surgeLast = null; const raw = [];
+                const surge = surgeOf(ch); let surgeBots = 0, surgeV = 0, surgeLast = null; const raw = [], rawR = [];
+                const okV = Object.values(ch.streams || {}).flatMap(st => (st.pts || []).filter(usable).map(p => p[1])), typV = okV.length >= 5 ? median(okV) : Infinity;
                 const games = {};
                 Object.entries(ch.streams || {}).forEach(([sid, st]) => {
                     const pts = (st.pts || []).filter(p => inP(p[0]) && p[1] > 0);
@@ -1797,7 +1808,7 @@
                         const hr = new Date(p[0] * 1000).getHours(); (hourly[hr] = hourly[hr] || [0, 0]); hourly[hr][0] += p[1]; hourly[hr][1]++;
                         if (sg && sg.live.has(p[0])) { /* взлёт без чата — это не рост */ } else if (p[0] >= wkAgo) recentV.push(p[1]); else if (p[0] >= monAgo) olderV.push(p[1]);
                         if (!p[3] && p[5] != null && p[2] >= 80 && p[0] > Date.now() / 1000 - 86400) msgRatio.push(p[5] / p[2]);
-                        if (!usable(p)) { if (p[3] === 1) restrictedPts++; return; }
+                        if (!usable(p)) { if (p[3] === 1) { restrictedPts++; if (!tour) rawR.push([adj(p, t0) * 2, g, p[1], sg && sg.live.has(p[0]) ? sg.live.get(p[0]) : null, p[0], sid, pi, pts.length]); } return; }
                         if (tour) { tourPts++; return; }
                         up.push(p); const a = adj(p, t0); adjs.push(a); adjG.push(g);
                         const dk = new Date(p[0] * 1000).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
@@ -1815,11 +1826,13 @@
                         peak: Math.max(...pts.map(p => p[1])), avg: Math.round(pts.reduce((a, p) => a + p[1], 0) / pts.length),
                         labels: pts.map(p => new Date(p[0] * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })),
                         total: pts.map(p => p[1]),
-                        // таймлайн чата: сколько разных людей написало за окно замера (сорванные и «только сабы» — пропуск)
-                        chat: pts.map(p => p[3] ? null : chatOf(p)),
-                        chatBots: pts.map(p => p[3] ? null : (p[4] || 0)),
-                        msgs: pts.map(p => p[3] || p[5] == null ? null : p[5]),
-                        permin: pts.map(p => p[3] || !Array.isArray(p[6]) || !p[6].length ? null : p[6]),
+                        // таймлайн чата: сколько разных людей написало за окно замера (сорванные — пропуск)
+                        flags: pts.map(p => p[3] || 0), times: pts.map(p => p[0]),
+                        unk: pts.map(p => p[3] === 2 && p[1] >= 5 * typV),   // онлайн взлетел, а замер чата сорвался — сказать нечего
+                        chat: pts.map(p => p[3] === 2 ? null : chatOf(p)),
+                        chatBots: pts.map(p => p[3] === 2 ? null : (p[4] || 0)),
+                        msgs: pts.map(p => p[3] === 2 || p[5] == null ? null : p[5]),
+                        permin: pts.map(p => p[3] === 2 || !Array.isArray(p[6]) || !p[6].length ? null : p[6]),
                         sus: st.sus || null, jumps: st.jumps || null,
                         markers: []
                     });
@@ -1828,7 +1841,7 @@
                 const game = Object.entries(games).sort((a, b) => b[1] - a[1])[0][0];
                 tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt: adjs.length, nAll, game,
                                adjs, adjG, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0 && Object.values(ch.streams || {}).some(st => (st.pts || []).some(p => p[3] === 1)),
-                               peakT: ch.peak || 0, followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV, msgRatio, vAll, surgeBots, surgeV, surgeLast, raw });
+                               peakT: ch.peak || 0, followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV, msgRatio, vAll, surgeBots, surgeV, surgeLast, raw, rawR });
             });
 
             // 2) нормы: типичный канал (медиана приведённой доли) по категории (≥6 каналов) или по всем
@@ -1849,8 +1862,8 @@
                 t.rels = overall > 0 ? t.adjs.map((a, k) => a / N(t.adjG[k])) : []; t.rel = t.rels.length ? median(t.rels) : null; });
             // 2а) то же для каналов без истории: тысячи зрителей, фолловеров вдвое меньше онлайна, а пишет в 20+ раз меньше людей, чем у похожих
             const stById = {}; streams.forEach(st => { stById[st.id] = st; });
-            if (overall > 0) tracked.forEach(t => t.raw.forEach(x => {
-                if (x[3] !== null || x[2] < 5000 || typeof t.followersN !== "number" || x[2] < 2 * t.followersN) return;
+            if (overall > 0) tracked.forEach(t => t.raw.concat(t.rawR).forEach(x => {
+                if (x[3] !== null || x[2] < 5000 || typeof t.followersN !== "number" || x[2] < (t.rawR.includes(x) ? 20 : 2) * t.followersN) return;
                 const r = x[0] / normFor(x[1]).v; if (!(r <= 0.05)) return;
                 const live = Math.max(1, x[2] * Math.pow(r, 1 / (1 + slope))); x[3] = live;
                 t.surgeV += x[2]; t.surgeBots += x[2] - live;
@@ -1876,7 +1889,8 @@
                 return Math.max(1, Math.min(100, Math.round(lo / arr.length * 100)));
             };
             // доля ботов по группе замеров, где часть — «взлёт без чата»: там считаем лишних напрямую, у остальных берём обычную оценку
-            const mixPct = (bots, vSurge, vAll, pct0) => vAll > 0 ? Math.min(99, Math.round((bots + (vAll - vSurge) * (pct0 || 0) / 100) / vAll * 100)) : null;
+            const mixShare = (bots, vSurge, vAll, pct0) => (bots + (vAll - vSurge) * (pct0 || 0) / 100) / vAll;
+            const mixPct = (...a) => a[2] > 0 ? Math.min(99, Math.round(mixShare(...a) * 100)) : null;
             const confOf = pm => pm <= 12 ? "высокая" : (pm <= 22 ? "средняя" : "низкая");
 
             // 3) сливаем с базой TwitchTracker; через 30 дней сбора база больше не нужна
@@ -1910,7 +1924,7 @@
                     const m = map[t.name];
                     // обычной оценки нет (мало замеров) — остальные замеры оцениваем сами по себе, а сорванные считаем такими же, как взлёт
                     const rst = t.raw.filter(x => x[3] === null), p0 = m.botPct !== null ? m.botPct : rst.length ? pctOf(median(rst.map(x => relOf(x[0], x[1]))), 1) : t.surgeBots / t.surgeV * 100;
-                    m.botPct = mixPct(t.surgeBots, t.surgeV, t.vAll, p0); m.lowData = false; m.surge = t.surgeLast;
+                    m.botPct = mixPct(t.surgeBots, t.surgeV, t.vAll, p0); m.botShareX = mixShare(t.surgeBots, t.surgeV, t.vAll, p0); m.lowData = false; m.surge = t.surgeLast;
                     m.surgeRecent = t.surgeLast.t * 1000 > Date.now() - 86400000;
                     m.dailyPct = m.dailyPct.map(([d, v, tt]) => { const a = t.daily[d].a, h = a.filter(x => x[3] !== null); if (!h.length) return [d, v, tt];
                         const rest = a.filter(x => x[3] === null), r0 = rest.length ? pctOf(median(rest.map(x => relOf(x[0], x[1]))), 1) : 0, sum = q => q.reduce((z, x) => z + x[2], 0);
@@ -1933,9 +1947,12 @@
                 if (st.surgeLive) {
                     const sl = st.surgeLive.map((l, i) => l === null ? null : 1 - l / st.total[i]).filter(x => x !== null);
                     const p0 = st.botPct !== null ? st.botPct : st.nUse > sl.length ? pctOf(median(st.adjs), nf.v) || 0 : median(sl) * 100;
-                    st.botShare = st.total.map((v, i) => st.surgeLive[i] !== null ? 1 - st.surgeLive[i] / v : p0 / 100);
-                    st.botPct = Math.min(99, Math.round(st.total.reduce((a, v, i) => a + v * st.botShare[i], 0) / st.total.reduce((a, v) => a + v, 0) * 100));
+                    st.botShare = st.total.map((v, i) => st.surgeLive[i] !== null ? 1 - st.surgeLive[i] / v : st.unk[i] ? null : p0 / 100);
+                    const kn = st.total.map((v, i) => [v, st.botShare[i]]).filter(x => x[1] !== null), kv = kn.reduce((a, x) => a + x[0], 0);
+                    st.botShareX = kn.reduce((a, x) => a + x[0] * x[1], 0) / kv;
+                    st.botPct = Math.min(99, Math.round(st.botShareX * 100));
                 }
+                else if (st.unk.some(Boolean) && st.botPct !== null) st.botShare = st.total.map((v, i) => st.unk[i] ? null : st.botPct / 100);
                 const pk = st.total.indexOf(st.peak); st.markers = [{ index: pk, label: "Пик " + fmtNum(st.peak) }];
             });
             TRACKER_STREAMS = streams.sort((a, b) => b.start - a.start);
