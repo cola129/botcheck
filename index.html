@@ -571,7 +571,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261230163422";
+        const BUILD = "20261230170015";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1216,7 +1216,9 @@
             if (dl) dl.innerHTML = channels.slice().sort((a, b) => b.avg - a.avg).map(c => `<option value="${escH(c.name)}">`).join("");
         }
         function escH(x) { return String(x ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])); }
+        let liveSet = new Set();      // кто был в эфире в последнем замере
         function renderOverview() {
+            liveSet = new Set(NOW_LIVE.map(x => x.name));
             renderLive();
             renderSuspects();
             renderWeek();
@@ -1290,7 +1292,7 @@
                 return `
                     <tr onclick="openChannelStream('${c.name}')" class="hover:bg-twitch-surfaceHover transition cursor-pointer group">
                         <td class="py-3.5 px-4 text-twitch-muted font-semibold">${c.rank}</td>
-                        <td class="py-3.5 px-4 font-bold text-white group-hover:text-twitch-purple transition"><button onclick="event.stopPropagation();toggleFav('${c.name}')" class="mr-1.5 align-middle ${FAV.has(c.name) ? 'text-twitch-orange' : 'text-twitch-muted/50 hover:text-twitch-orange'} cursor-pointer" title="${FAV.has(c.name) ? 'Убрать из избранного' : 'В избранное'}" aria-label="Избранное">${FAV.has(c.name) ? '★' : '☆'}</button>${c.name}${noteOf(c.name) ? ` <span class="ml-1 text-[11px] align-middle" title="Стример объяснил: ${escH(noteOf(c.name))}">💬</span>` : ""}${c.restreamOf ? ` <span class="ml-1 text-[10px] font-bold text-twitch-orange align-middle" title="Ник похож на ${c.restreamOf} + цифры — вероятно, чужой рестрим">рестрим ${c.restreamOf}?</span>` : ""}${c.jumpRecent ? ' <span class="ml-1 text-[11px] align-middle" title="Резкий скачок онлайна без рейда за последние сутки">📈</span>' : ""}${c.folJumpRecent ? ` <span class="ml-1 text-[11px] align-middle" title="+${fmtCompact(c.folJump.gain)} фолловеров за сутки — похоже на фолловботов">👥</span>` : ""}${c.oneMsg ? ' <span class="ml-1 text-[11px] align-middle" title="Странный чат: почти ровно по 1 сообщению на человека — живой чат пишет 2–4">🤖</span>' : ""}${c.src === "live" ? ' <span class="ml-1 text-[10px] font-bold text-twitch-green align-middle">●<span class="lt"> LIVE</span></span>' : ""}</td>
+                        <td class="py-3.5 px-4 font-bold text-white group-hover:text-twitch-purple transition"><button onclick="event.stopPropagation();toggleFav('${c.name}')" class="mr-1.5 align-middle ${FAV.has(c.name) ? 'text-twitch-orange' : 'text-twitch-muted/50 hover:text-twitch-orange'} cursor-pointer" title="${FAV.has(c.name) ? 'Убрать из избранного' : 'В избранное'}" aria-label="Избранное">${FAV.has(c.name) ? '★' : '☆'}</button>${c.name}${noteOf(c.name) ? ` <span class="ml-1 text-[11px] align-middle" title="Стример объяснил: ${escH(noteOf(c.name))}">💬</span>` : ""}${c.restreamOf ? ` <span class="ml-1 text-[10px] font-bold text-twitch-orange align-middle" title="Ник похож на ${c.restreamOf} + цифры — вероятно, чужой рестрим">рестрим ${c.restreamOf}?</span>` : ""}${c.jumpRecent ? ' <span class="ml-1 text-[11px] align-middle" title="Резкий скачок онлайна без рейда за последние сутки">📈</span>' : ""}${c.folJumpRecent ? ` <span class="ml-1 text-[11px] align-middle" title="+${fmtCompact(c.folJump.gain)} фолловеров за сутки — похоже на фолловботов">👥</span>` : ""}${c.oneMsg ? ' <span class="ml-1 text-[11px] align-middle" title="Странный чат: почти ровно по 1 сообщению на человека — живой чат пишет 2–4">🤖</span>' : ""}${liveSet.has(c.name) ? ' <span class="ml-1 text-[10px] font-bold text-twitch-green align-middle">●<span class="lt"> LIVE</span></span>' : ""}</td>
                         <td class="py-3.5 px-4 font-semibold text-white">${fmtNum(c.avg)}</td>
                         <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted">${c.hours.toFixed(1)}h${c.streams30 ? `<div class="text-[10px] text-twitch-muted">${c.streams30} стрим${c.streams30 % 10 === 1 && c.streams30 % 100 !== 11 ? "" : (c.streams30 % 10 >= 2 && c.streams30 % 10 <= 4 && (c.streams30 % 100 < 10 || c.streams30 % 100 >= 20) ? "а" : "ов")}</div>` : ""}</td>
                         <td class="hidden md:table-cell py-3.5 px-4 text-twitch-muted font-medium">${fmtNum(c.peak)}</td>
@@ -1457,7 +1459,7 @@
             document.getElementById("sKpiPeak").textContent = fmtNum(ch.peak);
             document.getElementById("sKpiFollowers").textContent = `${ch.followers} фолловеров`;
             document.getElementById("sKpiLive").textContent = isClean ? `${fmtCompact(streamObj.avg - cleanBots)}–${fmtCompact(streamObj.avg)}` : sHas ? "~" + fmtNum(streamLive) : (chHas ? "~" + fmtNum(Math.round(streamObj.avg * (1 - ch.botPct / 100))) : "—");
-            document.getElementById("sKpiLivePct").textContent = isClean ? `${100 - cleanHi}–100% от AVG стрима` : sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : (chHas ? `по прошлым стримам канала: ~${100 - ch.botPct}% живых` : (nPts ? `замеров чата пока ${nPts} из 4 — обновление каждые 30 мин` : "первый замер чата появится в ближайшие 30 минут"));
+            document.getElementById("sKpiLivePct").textContent = isClean ? `${100 - cleanHi}–100% от AVG стрима` : sHas ? `~${100 - streamObj.botPct}% от AVG стрима` : (chHas ? `по прошлым стримам канала: ${ch.botPct === 0 ? `${100 - cleanHiOf(ch)}–100` : "~" + (100 - ch.botPct)}% живых` : (nPts ? `замеров чата пока ${nPts} из 4 — обновление каждые 30 мин` : "первый замер чата появится в ближайшие 30 минут"));
             document.getElementById("sKpiBots").textContent = isClean ? `0–${fmtCompact(cleanBots)}` : sHas ? "~" + fmtNum(streamBots) : "—";
             document.getElementById("sKpiBotPct").textContent = (isClean ? `Чат активнее нормы — ботов по чату не видно. Спрятаться за таким чатом могло не больше ~${cleanHi}% зрителей` : sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`))
                 + (streamObj.sus && streamObj.sus.chat ? ` · в чате похожи на ботов ${Math.round(streamObj.sus.n / streamObj.sus.chat * 100)}% пишущих — они не считаются живыми` : "")
@@ -1747,17 +1749,25 @@
             //     Настоящий рост приносит людей и в чат; если онлайн ×3 и больше, а пишущих почти столько же — лишние зрители молчат.
             //     Возвращает Map(время замера -> сколько живых ожидаем при таком чате).
             const surgeOf = ch => {
+                // f: 0 — обычный чат, 1 — «только сабы/эмоуты»; сравниваем только одинаковые режимы, сорванные замеры не берём
                 const all = Object.entries(ch.streams || {}).map(([sid, st]) => { const t0 = new Date(st.start).getTime() / 1000;
-                    return { sid, tour: TOUR_RE.test((st.title || "") + " " + (st.game || "")), q: (st.pts || []).filter(usable).map(p => ({ t: p[0], v: p[1], c: chatOf(p) / ageF(p, t0) })) }; }).filter(x => x.q.length);
+                    return { sid, tour: TOUR_RE.test((st.title || "") + " " + (st.game || "")), q: (st.pts || []).filter(p => p[1] > 0 && p[3] !== 2).map(p => ({ t: p[0], v: p[1], f: p[3] ? 1 : 0, c: chatOf(p) / ageF(p, t0) })) }; }).filter(x => x.q.length);
                 const res = {};
-                if (all.length < 4) return res;
+                const test = (z, o) => { const v0 = median(o.map(q => q.v)), c0 = median(o.map(q => q.c)); if (c0 < 8) return null;
+                    const live = Math.min(z.v, Math.max(v0 * 0.5, v0 * Math.pow(Math.max(z.c, 1) / c0, 1 / (1 + slope))));
+                    return z.v >= 3 * v0 && z.v - v0 >= 1500 && live <= 0.4 * z.v ? { ...z, live, v0 } : null; };
                 all.forEach(x => {
                     if (x.tour) return;
-                    const o = all.filter(y => y !== x).flatMap(y => y.q); if (o.length < 6) return;
-                    const v0 = median(o.map(z => z.v)), c0 = median(o.map(z => z.c)); if (c0 < 8) return;
-                    const hit = x.q.map(z => ({ ...z, live: Math.min(z.v, Math.max(v0 * 0.5, v0 * Math.pow(Math.max(z.c, 1) / c0, 1 / (1 + slope)))) }))
-                        .filter(z => z.v >= 3 * v0 && z.v - v0 >= 1500 && z.live <= 0.5 * z.v);
-                    if (hit.length >= 2 || (hit.length === 1 && hit[0].v >= 5 * v0)) res[x.sid] = { v0, live: new Map(hit.map(z => [z.t, z.live])), last: hit[hit.length - 1] };
+                    let hit = [];
+                    [0, 1].forEach(f => {
+                        const q = x.q.filter(z => z.f === f), o = all.length >= 4 ? all.filter(y => y !== x).flatMap(y => y.q).filter(z => z.f === f) : [];
+                        if (o.length >= 6) { const h = q.map(z => test(z, o)).filter(Boolean); if (h.length >= 2 || (h.length === 1 && h[0].v >= 5 * h[0].v0)) hit.push(...h); }
+                        else {   // стримов мало — сравниваем замер с остальными замерами канала, но требуем взлёт ×5
+                            const rest = all.flatMap(y => y.q).filter(z => z.f === f);
+                            if (rest.length >= 5) hit.push(...q.map(z => test(z, rest.filter(y => y !== z))).filter(h => h && h.v >= 5 * h.v0));
+                        }
+                    });
+                    if (hit.length) { hit.sort((a, b) => a.t - b.t); const last = hit[hit.length - 1]; res[x.sid] = { v0: last.v0, live: new Map(hit.map(z => [z.t, z.live])), last }; }
                 });
                 return res;
             };
@@ -1785,7 +1795,7 @@
                     pts.forEach((p, pi) => { vAll += p[1]; nAll++; totalPts++;
                         if (sg && sg.live.has(p[0])) { surgeV += p[1]; surgeBots += p[1] - sg.live.get(p[0]); }
                         const hr = new Date(p[0] * 1000).getHours(); (hourly[hr] = hourly[hr] || [0, 0]); hourly[hr][0] += p[1]; hourly[hr][1]++;
-                        if (p[0] >= wkAgo) recentV.push(p[1]); else if (p[0] >= monAgo) olderV.push(p[1]);
+                        if (sg && sg.live.has(p[0])) { /* взлёт без чата — это не рост */ } else if (p[0] >= wkAgo) recentV.push(p[1]); else if (p[0] >= monAgo) olderV.push(p[1]);
                         if (!p[3] && p[5] != null && p[2] >= 80 && p[0] > Date.now() / 1000 - 86400) msgRatio.push(p[5] / p[2]);
                         if (!usable(p)) { if (p[3] === 1) restrictedPts++; return; }
                         if (tour) { tourPts++; return; }
@@ -1817,7 +1827,7 @@
                 if (!nAll) return;
                 const game = Object.entries(games).sort((a, b) => b[1] - a[1])[0][0];
                 tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt: adjs.length, nAll, game,
-                               adjs, adjG, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0,
+                               adjs, adjG, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0 && Object.values(ch.streams || {}).some(st => (st.pts || []).some(p => p[3] === 1)),
                                peakT: ch.peak || 0, followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV, msgRatio, vAll, surgeBots, surgeV, surgeLast, raw });
             });
 
@@ -1884,7 +1894,7 @@
                     name: t.name, avg: useBase ? b.avg : t.avg, hours: useBase ? b.hours : t.hours,
                     peak: Math.max(t.peakT, b ? b.peak : 0),
                     followers: typeof t.followersN === "number" ? fmtCompact(t.followersN) : (b ? b.followers : "—"),
-                    botPct: ok && pm <= 30 ? pctOf(t.rel, 1) : null, lowData: (ok && pm > 30) || (t.cnt >= 1 && t.cnt < 4), src: "live",
+                    botPct: ok && pm <= 30 ? pctOf(t.rel, 1) : null, lowData: (ok && pm > 30) || (t.cnt < 4 && !t.restricted && !t.tourPts) || (t.cnt >= 1 && t.cnt < 4), src: "live",
                     chatScore: ok && pm <= 30 ? scoreOf(t.rel, t.game) : null,
                     conf: pm !== null ? confOf(pm) : null, pm, cnt: t.cnt, game: t.game, normSrc: nf.src, normV: nf.v, restricted: t.restricted && !t.tourPts,
                     tourOnly: !t.cnt && t.tourPts > 0, jumps: t.jumps,

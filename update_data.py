@@ -338,6 +338,9 @@ def save_data(data):
     write_json(OUT, out)
 
 
+PING_EVERY, PING_DEAD = 20, 60      # секунд: проверяем, живо ли подключение к чату
+
+
 def count_chatters(logins, minutes, sampler=None, every=120):
     """
     Анонимно слушает чаты `minutes` минут.
@@ -417,6 +420,8 @@ def count_chatters(logins, minutes, sampler=None, every=120):
     pending = []                     # [сокет, каналы для JOIN, время следующего JOIN]
     reconn = [0]
     counting = [False]
+    last_rx = {}                     # когда подключение последний раз что-то прислало
+    next_ping = [time.time() + PING_EVERY]
     joined = set()                   # чаты, куда Twitch действительно пустил (пришёл ROOMSTATE)
     next_join = [0.0]                # общий темп входа на все подключения: Twitch ограничивает входы с одного адреса
 
@@ -425,15 +430,16 @@ def count_chatters(logins, minutes, sampler=None, every=120):
             if l in joined: since[l] = t
     def mark_stop(sl, t):
         for l in sl:
-            if l in since: listened[l] += t - since.pop(l)
+            if l in since: listened[l] += max(0.0, t - since.pop(l))
 
-    def revive(dead):
+    def revive(dead, t_stop=None):
         sl = sl_of.pop(dead, [])
+        last_rx.pop(dead, None)
         if dead in socks: socks.remove(dead)
         bufs.pop(dead, None)
         try: dead.close()
         except OSError: pass
-        mark_stop(sl, time.time())
+        mark_stop(sl, t_stop or time.time())
         for l in sl: joined.discard(l)
         pending[:] = [p for p in pending if p[0] is not dead]
         if reconn[0] >= 12 or not sl:
@@ -472,11 +478,23 @@ def count_chatters(logins, minutes, sampler=None, every=120):
             if not data:
                 revive(c)
                 continue
+            last_rx[c] = time.time()
             bufs[c] += data.decode("utf-8", "ignore")
             *lines, bufs[c] = bufs[c].split("\r\n")
             cur[0] = c
             for ln in lines:
                 handle(ln)
+        # подключение может «умереть молча»: не закрыто, но ничего не шлёт — раньше такие чаты записывались как пустые
+        now = time.time()
+        if now >= next_ping[0]:
+            next_ping[0] = now + PING_EVERY
+            for c in list(socks):
+                seen = last_rx.setdefault(c, now)
+                if now - seen > PING_DEAD:
+                    print("подключение молчит, переподключаемся")
+                    revive(c, seen); continue
+                try: c.sendall(b"PING :hb\r\n")
+                except OSError: revive(c)
         return True
 
     # входим в чаты: каждое подключение — свой кусок каналов, ~20 входов за 10 секунд на подключение
@@ -757,6 +775,29 @@ def compact(data):
                 st["sus"] = {"chat": st["sus"].get("chat", 0), "n": st["sus"].get("n", 0)}
 
 
+def drop_deaf_points(data):
+    """
+    Замеры, где чат почти или совсем «пустой», хотя на этом канале обычно пишут многие, а онлайн обычный:
+    это обрыв связи, а не тишина. Помечаем флагом 2 — в оценке не участвуют.
+    """
+    med = lambda xs: sorted(xs)[len(xs) // 2]
+    n = 0
+    for c in data.get("channels", {}).values():
+        ps = [p for st in c.get("streams", {}).values() for p in st.get("pts", []) if p[1] > 0 and not (len(p) > 3 and p[3])]
+        if len(ps) < 6:
+            continue
+        mc, mv, mr = med([p[2] for p in ps]), med([p[1] for p in ps]), med([p[2] / p[1] for p in ps])
+        for p in ps:
+            zero = p[2] == 0 and mc >= 15
+            weak = mc >= 40 and p[2] < 0.12 * mc and p[2] / p[1] < 0.15 * mr and p[1] < 3 * mv
+            if zero or weak:
+                while len(p) < 4: p.append(0)
+                p[3] = 2; n += 1
+    if n:
+        print("замеров с оглохшим чатом помечено:", n)
+    return n
+
+
 def drop_broken_runs(data):
     """
     Если весь запуск сорвался (Twitch оборвал чаты и почти все каналы получили почти пустой чат),
@@ -788,6 +829,7 @@ def drop_broken_runs(data):
 def main():
     data = load_data()
     drop_broken_runs(data)
+    drop_deaf_points(data)
     data.setdefault("channels", {})
     h = {"Client-Id": CID, "Authorization": f"Bearer {token()}"}
 
@@ -879,6 +921,7 @@ def main():
     data.setdefault("v3_since", now.isoformat())
     data.setdefault("v2_since", now.isoformat())
     drop_broken_runs(data)
+    drop_deaf_points(data)
     cut = time.time() - 86400
     for c in data.get("channels", {}).values():
         for st in c.get("streams", {}).values():
