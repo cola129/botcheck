@@ -86,7 +86,7 @@
                         </span>
                     </div>
                     <p class="text-xs sm:text-sm text-twitch-muted mt-0.5">
-                        Twitch API · обновление каждые 30 мин · оценка ботов по чату
+                        Twitch API · обновление примерно раз в 50 мин · оценка ботов по чату
                     </p>
                 </div>
             </div>
@@ -250,7 +250,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
                 <p class="text-xs sm:text-sm text-twitch-text/90 leading-relaxed">
-                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление каждые 30 минут; часы и число стримов за 30 дней — из архива трансляций (VOD), включая время до запуска сайта (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Процент показывается после 4+ замеров. Подробно — в блоке «Как считаем» ниже. <a href="https://cola129.github.io/refleks/projects/" class="text-white underline">Другие проекты автора</a></p>
+                    <strong class="text-white">Источник:</strong> онлайн, пики, часы и фолловеры — Twitch API, обновление примерно раз в 50 минут; часы и число стримов за 30 дней — из архива трансляций (VOD), включая время до запуска сайта (до первых замеров у части каналов — TwitchTracker, декабрь 2026). «Подозрительные» — оценка по тому, насколько тише обычного пишет чат. Процент показывается после 4+ замеров. Подробно — в блоке «Как считаем» ниже. <a href="https://cola129.github.io/refleks/projects/" class="text-white underline">Другие проекты автора</a></p>
             </div>
 
             <!-- Как считаем -->
@@ -261,7 +261,7 @@
                     <div><p class="font-bold text-white">Это точно боты?</p><p class="mt-0.5">Нет — это оценка по активности чата, а не подсчёт. Точное число ботов знает только Twitch: у него есть IP-адреса и устройства зрителей, наружу он их не отдаёт. Так же работают TwitchTracker и Streams Charts. У каналов с хорошими данными ошибка обычно около ±10 п.п.</p></div>
                     <div><p class="font-bold text-white">Почему «✓ чисто», но написано 0–1.4K?</p><p class="mt-0.5">«Чисто» — значит, по чату ботов не видно: зрители пишут даже активнее нормы. Но за активным чатом могла спрятаться небольшая часть накрутки, поэтому показываем честный диапазон: от нуля до возможного максимума (5–10% онлайна).</p></div>
                     <div><p class="font-bold text-white">Почему турнир или матч не оценивается?</p><p class="mt-0.5">Трансляции матчей (ESL, PGL, Major, DreamLeague и т.п.) многие смотрят через встраивания на других сайтах и в приложениях, где не пишут в чат Twitch. Чат там всегда тише, и любая оценка была бы ложной тревогой.</p></div>
-                    <div><p class="font-bold text-white">Почему «мало данных»?</p><p class="mt-0.5">Процент показываем только после 4+ замеров чата, иначе цифра скачет случайно. Замер — раз в 30–60 минут, так что у нового канала оценка появится через пару часов стрима.</p></div>
+                    <div><p class="font-bold text-white">Почему «мало данных»?</p><p class="mt-0.5">Процент показываем только после 4+ замеров чата, иначе цифра скачет случайно. Замер — примерно раз в 50 минут, так что у нового канала оценка появится через пару часов стрима.</p></div>
                     <div><p class="font-bold text-white">Боты, которые пишут в чат, тоже ловятся?</p><p class="mt-0.5">Да. Не считаются живыми аккаунты, у которых сразу несколько признаков бота: сидят во многих чатах одновременно, пишут по таймеру, рассылают один текст по разным каналам, ходят «фермой». Отдельно помечаем 🤖 чаты, где почти каждый пишет ровно по одному сообщению. Сабов, VIP и модеров не трогаем.</p></div>
                     <div><p class="font-bold text-white">Откуда данные и это законно?</p><p class="mt-0.5">Онлайн — из открытого Twitch API, чат — сайт заходит в чаты как анонимный зритель (как ты, когда смотришь без входа) и считает, кто и сколько написал. Никаких логинов, ничего не нарушается.</p></div>
                 </div>
@@ -271,7 +271,7 @@
                 <summary class="cursor-pointer text-sm font-bold text-white select-none">Как считаем ботов и почему это оценка <span class="text-twitch-muted font-normal">(нажми, чтобы раскрыть)</span></summary>
                 <div class="mt-3 space-y-3 text-xs sm:text-sm text-twitch-text/90 leading-relaxed">
                     <div id="methodLive" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
-                    <p><strong class="text-white">1. Что измеряется.</strong> Каждые 30 минут скрипт берёт онлайн всех RU-стримов от 200 зрителей из Twitch API и <span id="mListen">16</span> минут читает их чаты, считая <em>разных</em> людей, которые что-то написали.</p>
+                    <p><strong class="text-white">1. Что измеряется.</strong> Примерно раз в 50 минут скрипт берёт онлайн всех RU-стримов от 200 зрителей из Twitch API и <span id="mListen">16</span> минут читает их чаты, считая <em>разных</em> людей, которые что-то написали.</p>
                     <p><strong class="text-white">2. Что такое «норма».</strong> Для каждого канала считается доля пишущих: люди в чате ÷ онлайн. Норма — это <strong class="text-white">типичный канал</strong>: медиана этой доли среди каналов той же категории (Just Chatting, Dota 2, CS и т.д.), где набралось хотя бы 3 замера. Если чат активнее типичного — «✓ чисто», если тише — растёт оценка подозрительных. «✓ чисто» не значит ровно ноль ботов: по чату их не видно, но за активным чатом могла спрятаться небольшая часть зрителей — поэтому у таких каналов показан диапазон, например «0–1.1K» (до ~5–10% онлайна). Если в категории меньше 6 таких каналов, берётся медиана по всем RU-каналам. Цифры живые и пересчитываются при каждом обновлении — смотри таблицу норм ниже.</p>
                     <div id="methodNorms" class="flex flex-wrap gap-2"></div>
                     <p><strong class="text-white">2а. Поправка на размер канала.</strong> Чем больше зрителей, тем меньше доля пишущих: чат летит слишком быстро, и люди реже пишут. По собранным данным канал в 10 раз крупнее в среднем имеет долю пишущих примерно в <span id="mSize">2</span> раза ниже. Эта закономерность вычисляется заново при каждом обновлении, и каждый канал приводится к одному размеру (1000 зрителей) перед сравнением — иначе крупные стримеры выглядели бы «ботоводами» просто из-за размера.</p>
@@ -571,7 +571,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20261230213754";
+        const BUILD = "20261231000606";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -744,7 +744,8 @@
             const opts = channels.filter(c => c.name !== ch.name).sort((a, b) => b.avg - a.avg);
             let cur = sel.value && sel.value !== ch.name && opts.some(c => c.name === sel.value) ? sel.value : "";
             if (!cur) { const same = opts.filter(c => c.game && c.game === ch.game); cur = (same.sort((a, b) => Math.abs(a.avg - ch.avg) - Math.abs(b.avg - ch.avg))[0] || opts[0] || {}).name || ""; }
-            sel.innerHTML = opts.map(c => `<option value="${escH(c.name)}"${c.name === cur ? " selected" : ""}>${escH(c.name)} (AVG ${fmtCompact(c.avg)})</option>`).join("");
+            if (cmpFor !== channels) { cmpFor = channels; sel.innerHTML = channels.slice().sort((a, b) => b.avg - a.avg).map(c => `<option value="${escH(c.name)}">${escH(c.name)} (AVG ${fmtCompact(c.avg)})</option>`).join(""); }
+            sel.value = cur;
             const o = channels.find(c => c.name === cur); if (!o) { body.innerHTML = ""; return; }
             const wk = c => { const since = Date.now() / 1000 - 7 * 86400; const d = (c.dailyPct || []).filter(x => x[1] !== null && x[2] >= since); return d.length ? Math.round(d.reduce((a, x) => a + x[1], 0) / d.length) + "%" : "—"; };
             const pc = c => c.tourOnly ? "турнир" : hasPct(c) ? (c.botPct === 0 ? `✓ чисто (0–${cleanHiOf(c)}%)` : "~" + c.botPct + "%") : "мало данных";
@@ -869,7 +870,7 @@
                 const tag = c.surge && c.surge.t === NOW_T ? `<span class="text-[10px] font-bold text-twitch-red">подозрительных ~${c.surge.pct}%</span>` : typeof c.chatScore === "number" ? `<span class="text-[10px] font-bold ${c.chatScore >= 50 ? 'text-twitch-green' : (c.chatScore >= 20 ? 'text-twitch-orange' : 'text-twitch-red')}">живость ${c.chatScore}</span>` : "";
                 return `<button onclick="openChannelStream('${x.name}')" class="shrink-0 text-left bg-twitch-bg border border-twitch-border hover:border-twitch-green/50 rounded-xl px-3 py-2 transition cursor-pointer" style="min-width:170px">
                     <div class="font-bold text-white text-sm truncate" style="max-width:190px">${x.name}</div>
-                    <div class="text-[11px] text-twitch-muted truncate" style="max-width:190px">${x.game}</div>
+                    <div class="text-[11px] text-twitch-muted truncate" style="max-width:190px">${escH(x.game)}</div>
                     <div class="text-xs text-white mt-1"><span class="font-bold">${fmtNum(x.viewers)}</span> <span class="text-twitch-muted">зрит.</span> · <span class="font-bold">${x.restricted || x.broken ? "—" : fmtNum(x.chat)}</span> <span class="text-twitch-muted">${x.restricted ? "сабмод" : x.broken ? "замер сорвался" : x.chatT ? "в чате в " + new Date(x.chatT * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "в чате"}</span></div>
                     ${tag}
                 </button>`;
@@ -1107,7 +1108,9 @@
                 if (VOD_LISTS[login]) v.list = VOD_LISTS[login];
                 else {
                     body.innerHTML = `<tr><td colspan="7" class="py-3 text-twitch-muted text-xs">Загружаем…</td></tr>`; note.textContent = "";
-                    loadVodList(login).then(() => { VOD_LISTS[login] = VOD_LISTS[login] || []; if (selectedChannelName === ch.name) renderPast(ch); });
+                    loadVodList(login).then(() => {
+                        if (VOD_FAIL.delete(login)) { if (selectedChannelName === ch.name) body.innerHTML = `<tr><td colspan="7" class="py-3 text-twitch-muted text-xs">Список не загрузился — открой канал ещё раз или обнови страницу.</td></tr>`; return; }
+                        VOD_LISTS[login] = VOD_LISTS[login] || []; if (selectedChannelName === ch.name) renderPast(ch); });
                     return;
                 }
             }
@@ -1139,7 +1142,7 @@
                 return `<tr class="border-t border-twitch-border/60 ${can ? "cursor-pointer past-row" : ""}" ${can ? `onclick="togglePast('${x.id}')"` : ""}>
                     <td class="py-2 pr-3 whitespace-nowrap text-white">${d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</td>
                     <td class="py-2 pr-3 whitespace-nowrap text-twitch-muted">${x.h.toFixed(1)} ч</td>
-                    <td class="py-2 pr-3 text-twitch-text" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${(x.title || "").replace(/"/g, "&quot;")}">${x.title || "—"}</td>
+                    <td class="py-2 pr-3 text-twitch-text" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escH(x.title || "")}">${escH(x.title || "—")}</td>
                     <td class="py-2 pr-3 whitespace-nowrap text-twitch-muted">${fmtNum(x.views)}</td>
                     <td class="py-2 pr-3 whitespace-nowrap">${hc ? `<span class="text-white font-bold">${fmtNum(hc.uniq)}</span> <span class="text-twitch-muted text-[11px]">за стрим · ~${fmtNum(hc.win)} за ${Math.round(LISTEN_WIN)} мин</span>` : '<span class="text-twitch-muted">—</span>'}</td>
                     <td class="py-2 pr-3 whitespace-nowrap">${pc}</td>
@@ -1316,9 +1319,12 @@
         }
 
         // Заполнение выпадающего списка на 2-й вкладке
+        // списки большие (тысячи строк), поэтому строим их один раз на набор данных, а не при каждом открытии канала
+        let selFor = null, cmpFor = null;
         function populateSelect() {
             const select = document.getElementById("streamSelect");
-            select.innerHTML = channels.map(c =>
+            const fresh = selFor !== channels; selFor = channels;
+            if (fresh) select.innerHTML = channels.map(c =>
                 `<option value="${c.name}">#${c.rank} ${c.name} (AVG ${fmtCompact(c.avg)}${hasPct(c) ? ' · ~' + c.botPct + '%' : ''})</option>`
             ).join("");
             if (channels.some(c => c.name === selectedChannelName)) {
@@ -1326,9 +1332,9 @@
             }
 
             const eventSelect = document.getElementById("streamEventSelect");
-            const allStreams = getAllStreams();
+            const allStreams = getAllStreams().filter(st => st.channel === selectedChannelName);   // только стримы этого канала: 17 тысяч строк тормозили страницу
             eventSelect.innerHTML = allStreams.map(st =>
-                `<option value="${st.id}">${st.channel} — ${st.title} (${st.date})</option>`
+                `<option value="${st.id}">${st.channel} — ${escH(st.title)} (${st.date})</option>`
             ).join("");
             if (allStreams.some(st => st.id === selectedEventId)) {
                 eventSelect.value = selectedEventId;
@@ -1453,7 +1459,7 @@
             if (evSel) evSel.value = [...evSel.options].some(o => o.value === streamObj.id) ? streamObj.id : "";
             const nPts = (streamObj.total || []).length;
             const chHas = hasPct(ch);
-            const waitTxt = streamObj.restricted ? "чат ограничен" : !nPts ? "первый замер — в ближайшие 30 мин" : `мало замеров (${nPts} из 4)`;
+            const waitTxt = streamObj.restricted ? "чат ограничен" : !nPts ? "первый замер — в течение часа" : `мало замеров (${nPts} из 4)`;
             // «чисто» не значит ровно ноль: по чату ботов не видно, но небольшая часть могла спрятаться за активным чатом
             const cleanHi = cleanHiOf(ch);
             const isClean = sHas && streamObj.botPct === 0;
@@ -1465,7 +1471,7 @@
             document.getElementById("sKpiPeak").textContent = fmtNum(ch.peak);
             document.getElementById("sKpiFollowers").textContent = `${ch.followers} фолловеров`;
             document.getElementById("sKpiLive").textContent = isClean ? `${fmtCompact(streamObj.avg - cleanBots)}–${fmtCompact(streamObj.avg)}` : sHas ? "~" + fmtNum(streamLive) : (chHas ? "~" + fmtNum(Math.round(streamObj.avg * (1 - ch.botPct / 100))) : "—");
-            document.getElementById("sKpiLivePct").textContent = isClean ? `${100 - cleanHi}–100% от AVG стрима` : sHas ? (streamLive < streamObj.avg * 0.01 ? "меньше 1% от AVG стрима" : `~${100 - streamObj.botPct}% от AVG стрима`) : (chHas ? `по прошлым стримам канала: ${ch.botPct === 0 ? `${100 - cleanHiOf(ch)}–100` : "~" + (100 - ch.botPct)}% живых` : (nPts ? `замеров чата пока ${nPts} из 4 — обновление каждые 30 мин` : "первый замер чата появится в ближайшие 30 минут"));
+            document.getElementById("sKpiLivePct").textContent = isClean ? `${100 - cleanHi}–100% от AVG стрима` : sHas ? (streamLive < streamObj.avg * 0.01 ? "меньше 1% от AVG стрима" : `~${100 - streamObj.botPct}% от AVG стрима`) : (chHas ? `по прошлым стримам канала: ${ch.botPct === 0 ? `${100 - cleanHiOf(ch)}–100` : "~" + (100 - ch.botPct)}% живых` : (nPts ? `замеров чата пока ${nPts} из 4 — обновление примерно раз в 50 мин` : "первый замер чата появится в течение часа"));
             document.getElementById("sKpiBots").textContent = isClean ? `0–${fmtCompact(cleanBots)}` : sHas ? "~" + fmtNum(streamBots) : "—";
             document.getElementById("sKpiBotPct").textContent = (isClean ? `Чат активнее нормы — ботов по чату не видно. Спрятаться за таким чатом могло не больше ~${cleanHi}% зрителей` : sHas ? `Оценка: ${streamObj.botPct}%` + (ch && ch.pm ? ` · норма ${ch.normSrc} ${(ch.normV * 100).toFixed(1)}%` : "") : (streamObj.restricted ? "чат только сабы/эмоуты — без оценки" : `Оценка риска: ${pctTxt(streamObj.botPct)}`))
                 + (streamObj.sus && streamObj.sus.chat ? ` · в чате похожи на ботов ${Math.round(streamObj.sus.n / streamObj.sus.chat * 100)}% пишущих — они не считаются живыми` : "")
@@ -1477,7 +1483,7 @@
             document.getElementById("chartTitle").textContent = `${streamObj.channel} — ${streamObj.title} · стрим ${streamObj.date}`;
             document.getElementById("chartBadge").textContent = streamObj.empty
                 ? "Нет данных"
-                : (streamObj.fromTracker ? "Реальный онлайн · замер раз в 30 мин" : "Добавлено вручную");
+                : (streamObj.fromTracker ? "Реальный онлайн · замер раз в ~50 мин" : "Добавлено вручную");
 
             drawHistory(ch);
             drawHours(ch);
@@ -1661,6 +1667,8 @@
         let LAST_RAW = null, RAW_OBJ = null;
 
         // data.json от update_data.py: { updated, first_run, listen_min, channels: { login: { name, peak, followers, streams: { id: { start, game, title, pts: [[t, зрители, люди_в_чате]] } } } } }
+        // toLocaleString на десятках тысяч дат занимал секунды — форматируем сами, результат тот же («21:15», «30.12»)
+        const p2 = n => (n < 10 ? "0" : "") + n, fHM = d => p2(d.getHours()) + ":" + p2(d.getMinutes()), fDM = d => p2(d.getDate()) + "." + p2(d.getMonth() + 1);
         // data.json упакован без потерь (см. pack в update_data.py) — разворачиваем в обычный вид
         function unpackData(obj) {
             if (!obj.runs) return;
@@ -1675,13 +1683,13 @@
             delete obj.runs; delete obj.strs;
         }
         // списки прошлых стримов лежат отдельно (vods/NN.json) и грузятся, только когда открыли канал
-        const VOD_LISTS = {}, VOD_WAIT = {};
+        const VOD_LISTS = {}, VOD_WAIT = {}, VOD_FAIL = new Set();
         function loadVodList(login) {
             let n = 0; for (const ch of login) n = (n * 31 + ch.codePointAt(0)) % 1000003;
             const k = n % 64;
             return VOD_WAIT[k] || (VOD_WAIT[k] = fetch(`vods/${k}.json?t=${encodeURIComponent((RAW_OBJ && RAW_OBJ.updated) || "")}`)
                 .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(o => { Object.assign(VOD_LISTS, o); })
-                .catch(() => { delete VOD_WAIT[k]; VOD_LISTS[login] = VOD_LISTS[login] || []; }));
+                .catch(() => { delete VOD_WAIT[k]; VOD_FAIL.add(login); }));
         }
         function parseTrackerJson(raw) {
             const obj = JSON.parse(raw);
@@ -1811,7 +1819,7 @@
                         if (!usable(p)) { if (p[3] === 1) { restrictedPts++; if (!tour) rawR.push([adj(p, t0) * 2, g, p[1], sg && sg.live.has(p[0]) ? sg.live.get(p[0]) : null, p[0], sid, pi, pts.length]); } return; }
                         if (tour) { tourPts++; return; }
                         up.push(p); const a = adj(p, t0); adjs.push(a); adjG.push(g);
-                        const dk = new Date(p[0] * 1000).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
+                        const dk = fDM(new Date(p[0] * 1000));
                         (daily[dk] = daily[dk] || { t: p[0], a: [] }).a.push(raw[raw.push([a, g, p[1], sg && sg.live.has(p[0]) ? sg.live.get(p[0]) : null, p[0], sid, pi, pts.length]) - 1]); });
                     (st.jumps || []).forEach(j => { if (inP(j[0])) jumps.push(j); });
                     const h = (pts[pts.length - 1][0] - pts[0][0]) / 3600 + 0.5;
@@ -1821,10 +1829,10 @@
                         id: "t-" + sid, channel: login.toUpperCase(), adjs: up.map(p => adj(p, t0)), nUse: up.length, surgeLive: sg ? pts.map(p => sg.live.has(p[0]) ? sg.live.get(p[0]) : null) : null,
                         restricted: !up.length && !tour && pts.some(p => p[3] === 1), tour, game: g,
                         title: st.game || "стрим", fromTracker: true, start: d.getTime(),
-                        date: d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+                        date: fDM(d) + "." + d.getFullYear() + " " + fHM(d),
                         duration: h.toFixed(1) + " ч",
                         peak: Math.max(...pts.map(p => p[1])), avg: Math.round(pts.reduce((a, p) => a + p[1], 0) / pts.length),
-                        labels: pts.map(p => new Date(p[0] * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })),
+                        labels: pts.map(p => fHM(new Date(p[0] * 1000))),
                         total: pts.map(p => p[1]),
                         // таймлайн чата: сколько разных людей написало за окно замера (сорванные — пропуск)
                         flags: pts.map(p => p[3] || 0), times: pts.map(p => p[0]),
@@ -2033,6 +2041,7 @@
             closeJsonModal();
         }
 
+        let dataTries = 0;
         function fetchDataJson(manual = false) {
             fetch("data.json?t=" + Date.now())
                 .then(res => {
@@ -2049,6 +2058,10 @@
                         const errBox = document.getElementById("jsonError");
                         errBox.textContent = "Файл data.json не найден рядом с index.html.";
                         errBox.classList.remove("hidden");
+                    } else if (!RAW_OBJ) {      // сеть моргнула — пробуем ещё, а не показываем молча старый запасной список
+                        const again = ++dataTries < 5;
+                        document.getElementById("dataStatus").textContent = again ? "Данные не загрузились, пробуем ещё раз…" : "Данные не загрузились — обнови страницу";
+                        if (again) setTimeout(fetchDataJson, 3000 * dataTries);
                     }
                 });
         }

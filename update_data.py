@@ -45,8 +45,14 @@ def is_bot(login):
     return login in KNOWN_BOTS or bool(BOT_RE.search(login))
 
 
+# сеть на GitHub иногда моргает (DNS, обрыв) — повторяем запрос, а не роняем весь сбор
+HTTP = requests.Session()
+HTTP.mount("https://", requests.adapters.HTTPAdapter(max_retries=requests.adapters.Retry(
+    total=6, connect=6, read=3, backoff_factor=2, status_forcelist=(500, 502, 503, 504), allowed_methods=None, raise_on_status=False)))
+
+
 def token():
-    r = requests.post("https://id.twitch.tv/oauth2/token", params={
+    r = HTTP.post("https://id.twitch.tv/oauth2/token", params={
         "client_id": CID, "client_secret": SECRET, "grant_type": "client_credentials"}, timeout=20)
     r.raise_for_status()
     return r.json()["access_token"]
@@ -62,7 +68,7 @@ def ru_streams(h):
         p = {"language": "ru", "first": 100}
         if cursor:
             p["after"] = cursor
-        r = requests.get(f"{API}/streams", headers=h, params=p, timeout=20)
+        r = HTTP.get(f"{API}/streams", headers=h, params=p, timeout=20)
         r.raise_for_status()
         j = r.json()
         batch = j["data"]
@@ -80,7 +86,7 @@ def ru_streams(h):
 def followers(h, uid):
     """Общее число фолловеров; если ключ не позволяет, вернёт None."""
     try:
-        r = requests.get(f"{API}/channels/followers", headers=h,
+        r = HTTP.get(f"{API}/channels/followers", headers=h,
                          params={"broadcaster_id": uid, "first": 1}, timeout=20)
         if r.ok:
             return r.json().get("total")
@@ -103,7 +109,7 @@ def dur_hours(d):
 def vod_stats(h, uid):
     """Прошлые трансляции из архива VOD: стримов и часов за 30 дней, дата последнего."""
     try:
-        r = requests.get(f"{API}/videos", headers=h, params={"user_id": uid, "type": "archive", "first": 100}, timeout=20)
+        r = HTTP.get(f"{API}/videos", headers=h, params={"user_id": uid, "type": "archive", "first": 100}, timeout=20)
         if not r.ok:
             return None
         vids = r.json().get("data", [])
@@ -135,7 +141,7 @@ def refresh_vods(h, data, live_logins, limit=150):
     need = [l for l in stale if l not in ids]
     for i in range(0, len(need), 100):
         try:
-            r = requests.get(f"{API}/users", headers=h, params=[("login", l) for l in need[i:i + 100]], timeout=20)
+            r = HTTP.get(f"{API}/users", headers=h, params=[("login", l) for l in need[i:i + 100]], timeout=20)
             for u in r.json().get("data", []):
                 ids[u["login"]] = u["id"]
         except Exception:
@@ -508,7 +514,6 @@ def count_chatters(logins, minutes, sampler=None, every=120):
     while time.time() < t_w: pump(0.2)
     miss = [l for l in logins if l not in joined]
     if miss:
-        by_sock = {}
         for c, sl in sl_of.items():
             m = [l for l in sl if l not in joined]
             if m: pending.append([c, m, time.time()])
@@ -591,9 +596,9 @@ def account_ages(h, ids):
     for i in range(0, len(ids), 100):
         chunk = ids[i:i + 100]
         try:
-            r = requests.get(API + "/users", headers=h, params=[("id", x) for x in chunk], timeout=30)
+            r = HTTP.get(API + "/users", headers=h, params=[("id", x) for x in chunk], timeout=30)
             if r.status_code == 429:
-                time.sleep(5); r = requests.get(API + "/users", headers=h, params=[("id", x) for x in chunk], timeout=30)
+                time.sleep(5); r = HTTP.get(API + "/users", headers=h, params=[("id", x) for x in chunk], timeout=30)
             for u in r.json().get("data", []):
                 out[u["id"]] = {"age": (now - datetime.fromisoformat(u["created_at"].replace("Z", "+00:00"))).days,
                                 "bare": ("user-default-pictures" in (u.get("profile_image_url") or "")) and not (u.get("description") or "").strip()}
@@ -706,7 +711,7 @@ def tg_send(text):
     if not (TG_TOKEN and TG_CHAT):
         return False
     try:
-        r = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
+        r = HTTP.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
                           json={"chat_id": TG_CHAT, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}, timeout=20)
         return r.ok
     except Exception as e:
@@ -782,6 +787,10 @@ def drop_deaf_points(data):
     """
     med = lambda xs: sorted(xs)[len(xs) // 2]
     n = 0
+    for c in data.get("channels", {}).values():          # один и тот же замер, записанный дважды
+        for st in c.get("streams", {}).values():
+            if len({p[0] for p in st.get("pts", [])}) != len(st.get("pts", [])):
+                st["pts"] = list({p[0]: p for p in st["pts"]}.values())
     for c in data.get("channels", {}).values():
         ps = [p for st in c.get("streams", {}).values() for p in st.get("pts", []) if p[1] > 0 and not (len(p) > 3 and p[3])]
         if len(ps) < 6:
