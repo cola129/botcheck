@@ -571,7 +571,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20270102114656";
+        const BUILD = "20270102115042";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1197,10 +1197,10 @@
             document.getElementById("weekGood").innerHTML = rows.filter(r => typeof r.c.chatScore === "number").sort((a, b) => a.avg - b.avg || b.c.chatScore - a.c.chatScore || b.c.avg - a.c.avg).slice(0, 5).map(r => line(r, "text-twitch-green")).join("");
         }
 
-        let suspLimit = 6;
+        let suspLimit = window.innerWidth < 640 ? 12 : 18;
         function renderSuspects() {
             const box = document.getElementById("suspectList"); if (!box) return;
-            // сначала волна накрутки за 3 дня (крупные выше, внутри — самые свежие), потом остальные подозрительные
+            // сначала волна накрутки за неделю (крупные выше, внутри — самые свежие), потом остальные подозрительные
             const w = c => c.waveRecent ? (c.wave.peak >= 20000 ? 2 : 1) : 0;
             const pts = c => (c.botPct || 0) + (c.jumpRecent ? 30 : 0) + (c.folJumpRecent ? 20 : 0) + (c.oneMsg ? 25 : 0);
             const list = channels.filter(c => (hasPct(c) && c.botPct >= 40) || c.waveRecent || c.jumpRecent || c.folJumpRecent || c.oneMsg)
@@ -1954,7 +1954,7 @@
                         let norm = calm.length ? Math.round(calm.reduce((a, b) => a + b, 0) / calm.length) : null;
                         if (norm !== null && peak < 3 * norm) norm = null;      // спокойных замеров нет: канал накручен почти всё время
                         map[t.name].wave = { peak, norm, t: last, k: norm ? peak / norm : null, pct: Math.min(99, Math.round((1 - best.live / peak) * 100)) };
-                        map[t.name].waveRecent = last * 1000 > Date.now() - 3 * 86400000;
+                        map[t.name].waveRecent = last * 1000 > Date.now() - 7 * 86400000;
                     }
                 }
                 if (t.surgeLast) {
@@ -2107,7 +2107,7 @@
         hs.addEventListener("input", e => { document.getElementById("searchInput").value = hs.value; tableLimit = 100;
             if (e.inputType === "insertReplacementText" || e.inputType === undefined) { const v = hs.value.trim().toUpperCase(); if (channels.some(c => c.name === v)) { hsGo(); return; } }
             if (document.getElementById("viewOverview").classList.contains("hidden")) goHome(); renderOverview(); });
-        document.getElementById("suspectMore").addEventListener("click", () => { suspLimit += 6; renderSuspects(); });
+        document.getElementById("suspectMore").addEventListener("click", () => { suspLimit += 18; renderSuspects(); });
         document.getElementById("moreTabs").addEventListener("click", e => { const b = e.target.closest(".more-tab"); if (!b) return; moreTab = b.dataset.tab;
             ["weekBox", "growBox", "raidBox"].forEach(id => { const el = document.getElementById(id); el.style.display = el.dataset.has === "1" ? "" : "none"; }); syncMoreTabs(); });
         hs.addEventListener("keydown", e => { if (e.key === "Enter") hsGo(); });
