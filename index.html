@@ -571,7 +571,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20270102122116";
+        const BUILD = "20270102122722";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1215,7 +1215,7 @@
                         <span class="font-bold text-white text-sm truncate">${c.name}</span>
                         <span class="text-xs font-bold px-2 py-0.5 rounded-lg border bg-twitch-red/15 text-twitch-red border-twitch-red/30 whitespace-nowrap">${c.waveRecent ? c.wave.pct + "%" : hasPct(c) ? c.botPct + "%" : "!"}</span>
                     </div>
-                    ${c.restreamOf ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">похоже на рестрим ${c.restreamOf}</div>` : ""}${c.waveRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">📈 ${when(c.wave.t)}: ${c.wave.k ? `онлайн ×${c.wave.k >= 10 ? Math.round(c.wave.k) : c.wave.k.toFixed(1)} от обычного` : "огромный онлайн"}, а чат почти не вырос</div>` : c.jumpRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">📈 резкий скачок онлайна без рейда</div>` : ""}${c.folJumpRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">👥 +${fmtCompact(c.folJump.gain)} фолловеров за сутки</div>` : ""}${c.oneMsg ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">💬 странный чат: по 1 сообщению на человека</div>` : ""}<div class="grid grid-cols-2 gap-1.5 mt-1.5" title="${c.waveRecent ? "AVG за месяц — обычный онлайн, без накрученных замеров" : ""}">${plate("AVG за месяц", c.waveRecent ? (c.wave.norm === null ? "—" : fmtNum(c.wave.norm)) : fmtNum(c.avg), "text-white")}${plate(c.waveRecent ? "Пик накрутки" : "Пик онлайна", fmtNum(c.waveRecent ? c.wave.peak : c.peak || 0), c.waveRecent ? "text-twitch-red" : "text-white")}</div>${c.followers && c.followers !== "—" ? `<div class="text-[11px] text-twitch-muted mt-1">фолловеров ${c.followers}</div>` : ""}
+                    ${c.restreamOf ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">похоже на рестрим ${c.restreamOf}</div>` : ""}${c.waveRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">📈 ${c.wave.noTime ? "" : when(c.wave.t) + ": "}${c.wave.k ? `онлайн ×${c.wave.k >= 10 ? Math.round(c.wave.k) : c.wave.k.toFixed(1)} от обычного` : "огромный онлайн"}${c.wave.noTime ? "" : ", а чат почти не вырос"}</div>` : c.jumpRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">📈 резкий скачок онлайна без рейда</div>` : ""}${c.folJumpRecent ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">👥 +${fmtCompact(c.folJump.gain)} фолловеров за сутки</div>` : ""}${c.oneMsg ? `<div class="text-[10px] font-bold text-twitch-orange mt-0.5">💬 странный чат: по 1 сообщению на человека</div>` : ""}<div class="grid grid-cols-2 gap-1.5 mt-1.5" title="${c.waveRecent ? "AVG за месяц — обычный онлайн, без накрученных замеров" : ""}">${plate("AVG за месяц", c.waveRecent ? (c.wave.norm === null ? "—" : fmtNum(c.wave.norm)) : fmtNum(c.avg), "text-white")}${plate(c.waveRecent ? "Пик накрутки" : "Пик онлайна", fmtNum(c.waveRecent ? c.wave.peak : c.peak || 0), c.waveRecent ? "text-twitch-red" : "text-white")}</div>${c.followers && c.followers !== "—" ? `<div class="text-[11px] text-twitch-muted mt-1">фолловеров ${c.followers}${c.waveRecent && c.wave.src ? ` · пик по данным ${escH(c.wave.src)}` : ""}</div>` : ""}
                 </button>`).join("")
                 : `<span class="text-xs text-twitch-muted">Сейчас подозрительных каналов нет — у всех, по кому хватает данных, чат в пределах нормы.</span>`;
         }
@@ -1669,6 +1669,7 @@
 
         let normTouched = false;
         let NOW_LIVE = [], NOW_T = 0, HASH_DONE = false, EST = null, LISTEN_WIN = 16;
+        let EXT_PEAKS = {};      // пики из TwitchMetrics, Streams Charts и новостей за волну 30.12–01.01
         let LAST_RAW = null, RAW_OBJ = null;
 
         // data.json от update_data.py: { updated, first_run, listen_min, channels: { login: { name, peak, followers, streams: { id: { start, game, title, pts: [[t, зрители, люди_в_чате]] } } } } }
@@ -1795,13 +1796,15 @@
                 });
                 // взлёт, который был между замерами: онлайн мы смотрим каждые 2–4 минуты, пока слушаем чат, поэтому знаем и пишущих в эти минуты
                 all.forEach(x => {
-                    if (x.tour || res[x.sid]) return;
+                    if (x.tour) return;
                     const o = all.flatMap(y => y.q); if (o.length < 6) return;
                     const v0 = median(o.map(q => q.v));
-                    (ch.streams[x.sid].jumps || []).forEach(j => {
-                        if (j[2] < 10 * v0 || j[2] < 10000) return;
-                        const z = x.q.find(q => j[0] >= q.t - 60 && j[0] <= q.t + 1080); if (!z) return;
-                        const h = test({ ...z, v: j[2] }, o.filter(q => q !== z)); if (h && h.live <= 0.2 * h.v) spikes.push({ t: j[0], v: j[2], live: h.live });
+                    const js = (ch.streams[x.sid].jumps || []).map(j => [j[0], j[2], 1080, 10000]);
+                    (ch.streams[x.sid].hi || []).forEach(h => js.push([h[0], h[1], 3000, 20000]));      // от наблюдателя: ближайший замер чата не дальше 50 минут
+                    js.forEach(j => {
+                        if (j[1] < 10 * v0 || j[1] < j[3]) return;
+                        const z = x.q.filter(q => j[0] >= q.t - (j[2] === 1080 ? 60 : j[2]) && j[0] <= q.t + j[2]).sort((a, b) => Math.abs(a.t - j[0]) - Math.abs(b.t - j[0]))[0]; if (!z) return;
+                        const h = test({ ...z, v: j[1] }, o.filter(q => q !== z)); if (h && h.live <= 0.2 * h.v) spikes.push({ t: j[0], v: j[1], live: h.live });
                     });
                 });
                 return { res, spikes };
@@ -1866,7 +1869,7 @@
                 const game = Object.entries(games).sort((a, b) => b[1] - a[1])[0][0];
                 tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt: adjs.length, nAll, game,
                                adjs, adjG, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0 && Object.values(ch.streams || {}).some(st => (st.pts || []).some(p => p[3] === 1)),
-                               peakT: Math.max(ch.peak || 0, ...Object.values(ch.streams || {}).flatMap(st => (st.jumps || []).map(j => j[2]))),   // пик бывает и между замерами
+                               ext: EXT_PEAKS[login] || null, peakT: Math.max(ch.peak || 0, (EXT_PEAKS[login] || [0])[0], ...Object.values(ch.streams || {}).flatMap(st => (st.jumps || []).map(j => j[2]))),   // пик бывает и между замерами
                                 followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV, msgRatio, vAll, surgeBots, surgeV, surgeLast, raw, rawR, allP, broke, spikes });
             });
 
@@ -1948,13 +1951,17 @@
                 };
                 {   // волна накрутки для списка «Подозрительные»: обычный онлайн (без накрученных замеров) и пик накрутки
                     const hot = t.allP.filter(q => q[2] !== null).map(q => ({ t: q[0], v: q[1], live: q[2] })).concat(t.spikes);
+                    // пик из открытых источников (ext_peaks.json) за дни, когда мы видели не всё: берём, если он в 10+ раз выше обычного
+                    const ext = t.ext, ev = t.allP.filter(q => q[2] === null).map(q => q[1]), e0 = ev.length ? median(ev) : null;
+                    if (ext && ext[0] >= 50000 && e0 !== null && ext[0] >= 10 * e0 && ext[1] >= "2026-12-30" && !(hot.length && Math.max(...hot.map(h => h.v)) >= ext[0]))
+                        hot.push({ t: new Date(ext[1] + "T12:00:00").getTime() / 1000, v: ext[0], live: e0, ext: ext[2] });
                     if (hot.length) {
                         const best = hot.reduce((a, b) => b.v > a.v ? b : a);
                         const broke = new Set(t.broke), calm = t.allP.filter(q => q[2] === null && !(broke.has(q[0]) && q[1] >= 0.2 * best.v)).map(q => q[1]);
-                        const peak = t.peakT > best.v && !calm.some(v => v > best.v) ? t.peakT : best.v, last = Math.max(...hot.map(h => h.t));
+                        const peak = t.peakT > best.v && !calm.some(v => v > best.v) ? t.peakT : best.v, own = hot.filter(h => !h.ext), last = Math.max(...(own.length ? own : hot).map(h => h.t));
                         let norm = calm.length ? Math.round(calm.reduce((a, b) => a + b, 0) / calm.length) : null;
                         if (norm !== null && peak < 3 * norm) norm = null;      // спокойных замеров нет: канал накручен почти всё время
-                        map[t.name].wave = { peak, norm, t: last, k: norm ? peak / norm : null, pct: Math.min(99, Math.round((1 - best.live / peak) * 100)) };
+                        map[t.name].wave = { src: peak === (t.ext || [])[0] ? t.ext[2] : "", noTime: !own.length, peak, norm, t: last, k: norm ? peak / norm : null, pct: Math.min(99, Math.round((1 - best.live / peak) * 100)) };
                         map[t.name].waveRecent = last * 1000 > Date.now() - 7 * 86400000;
                     }
                 }
@@ -2073,7 +2080,8 @@
 
         let dataTries = 0;
         function fetchDataJson(manual = false) {
-            fetch("data.json?t=" + Date.now())
+            const ext = fetch("ext_peaks.json?t=" + Date.now()).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(j => { EXT_PEAKS = j || {}; });
+            ext.then(() => fetch("data.json?t=" + Date.now()))
                 .then(res => {
                     if (!res.ok) throw new Error("HTTP " + res.status);
                     return res.text();

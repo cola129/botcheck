@@ -835,6 +835,32 @@ def drop_broken_runs(data):
     return n
 
 
+def merge_watch(data):
+    """Пики от наблюдателя (watch.py, ветка peaks): взлёты между замерами чата. st["hi"] = [[время, онлайн], ...]"""
+    import subprocess
+    try:
+        subprocess.run(["git", "fetch", "-q", "origin", "peaks"], check=True, capture_output=True, timeout=60)
+        w = json.loads(subprocess.run(["git", "show", "FETCH_HEAD:watch.json"], check=True, capture_output=True, text=True, timeout=60).stdout)
+    except Exception as e:
+        print("наблюдатель: данных нет", type(e).__name__); return 0
+    n = 0
+    for login, sts in w.get("s", {}).items():
+        ch = data["channels"].get(login)
+        if not ch: continue
+        for sid, b in sts.items():
+            top = max(v[0] for v in b.values())
+            ch["peak"] = max(ch.get("peak", 0), top)
+            st = ch["streams"].get(sid)
+            if not st: continue
+            base = max([p[1] for p in st.get("pts", [])] or [0])
+            hot = {v[1]: v[0] for v in b.values() if v[0] >= 10000 and v[0] >= 1.5 * base}
+            hot.update({t: v for t, v in st.get("hi", [])})
+            if hot:
+                st["hi"] = sorted(([t, v] for t, v in hot.items()), key=lambda x: -x[1])[:6]; n += 1
+    print("наблюдатель: взлётов между замерами —", n)
+    return n
+
+
 def main():
     data = load_data()
     drop_broken_runs(data)
@@ -910,6 +936,7 @@ def main():
     except Exception as e:
         print("архив чата: ошибка", e)
 
+    merge_watch(data)
     cutoff = (now - timedelta(days=KEEP_DAYS)).isoformat()
     for login in list(data["channels"]):
         ch = data["channels"][login]
