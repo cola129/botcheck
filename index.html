@@ -571,7 +571,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20270102115042";
+        const BUILD = "20270102122116";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1866,7 +1866,8 @@
                 const game = Object.entries(games).sort((a, b) => b[1] - a[1])[0][0];
                 tracked.push({ name: login.toUpperCase(), avg: Math.round(vAll / nAll), hours, cnt: adjs.length, nAll, game,
                                adjs, adjG, ratio: adjs.length ? median(adjs) : null, restricted: adjs.length === 0 && Object.values(ch.streams || {}).some(st => (st.pts || []).some(p => p[3] === 1)),
-                               peakT: ch.peak || 0, followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV, msgRatio, vAll, surgeBots, surgeV, surgeLast, raw, rawR, allP, broke, spikes });
+                               peakT: Math.max(ch.peak || 0, ...Object.values(ch.streams || {}).flatMap(st => (st.jumps || []).map(j => j[2]))),   // пик бывает и между замерами
+                                followersN: ch.followers, daily, jumps, tourPts, folHist: ch.fol_hist || null, hourly, recentV, olderV, msgRatio, vAll, surgeBots, surgeV, surgeLast, raw, rawR, allP, broke, spikes });
             });
 
             // 2) нормы: типичный канал (медиана приведённой доли) по категории (≥6 каналов) или по всем
