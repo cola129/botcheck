@@ -571,7 +571,7 @@
             if (!document.getElementById("viewStream").classList.contains("hidden")) updateFavBtn();
         }
         function updateFavBtn() { const b = document.getElementById("favBtn"); if (b) b.textContent = FAV.has(selectedChannelName) ? "★ В избранном" : "☆ В избранное"; }
-        const BUILD = "20270102122722";
+        const BUILD = "20270102195130";
         function checkBuild() {
             fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
                 v = (v || "").trim(); if (!v || v === BUILD) return;
@@ -1893,7 +1893,7 @@
             const stById = {}; streams.forEach(st => { stById[st.id] = st; });
             if (overall > 0) tracked.forEach(t => t.raw.concat(t.rawR).forEach(x => {
                 if (x[3] !== null || x[2] < 5000 || typeof t.followersN !== "number" || x[2] < (t.rawR.includes(x) ? 20 : 2) * t.followersN) return;
-                const r = x[0] / normFor(x[1]).v; if (!(r <= (x[2] >= 10000 && x[2] >= 10 * t.followersN ? 0.2 : 0.05))) return;
+                const r = x[0] / normFor(x[1]).v; if (!(r <= ((x[2] >= 10000 && x[2] >= 10 * t.followersN) || (x[2] >= 8000 && x[2] >= 20 * t.followersN) ? 0.2 : 0.05))) return;
                 const live = Math.max(1, x[2] * Math.pow(r, 1 / (1 + slope))); x[3] = live;
                 t.surgeV += x[2]; t.surgeBots += x[2] - live; t.allP.forEach(q => { if (q[0] === x[4]) q[2] = live; });
                 const st = stById["t-" + x[5]]; st.surgeLive = st.surgeLive || Array(x[7]).fill(null); st.surgeLive[x[6]] = live;
